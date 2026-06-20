@@ -485,36 +485,3 @@ def evaluate_potions(
         bag_full,
     )
     return costs
-
-
-def resolve_potion_costs(
-    character: Character,
-    upcoming: list[tuple[str, str]],
-    seed: int,
-    *,
-    static_potion_costs: dict[str, float] | None = None,
-    possible_encounters: dict | None = None,
-    probe_cache: ProbeCache | None = None,
-    rollout_mode: str = "heuristic",
-    detail_out: dict[str, object] | None = None,
-) -> dict[str, float]:
-    """Resolve virtual HP costs for strategy probes and combat injection.
-
-    Returns an empty dict when the bag is empty.  When *static_potion_costs*
-    is set, filters to held potions.  Otherwise delegates to
-    :func:`evaluate_potions` (whose internal probes stay cost-free).
-    """
-    if not character.potions:
-        return {}
-    if static_potion_costs is not None:
-        held = set(character.potions)
-        return {p: c for p, c in static_potion_costs.items() if p in held}
-    return evaluate_potions(
-        character,
-        upcoming,
-        seed,
-        possible_encounters=possible_encounters,
-        probe_cache=probe_cache,
-        rollout_mode=rollout_mode,
-        detail_out=detail_out,
-    )

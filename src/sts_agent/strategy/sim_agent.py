@@ -49,7 +49,6 @@ from .probe_data import (
     decision_budget,
     probe_context,
 )
-from .evaluate_potions import resolve_potion_costs
 from .shop_eval import (
     encounters_for_shop_probes,
     evaluate_shop_baseline,
@@ -264,11 +263,10 @@ class SimStrategyAgent(BaseStrategyAgent):
         run_seed = self._run_seed if self._run_seed is not None else seed
         try:
             with self.decision_budget("potion_eval"):
-                costs = resolve_potion_costs(
+                costs = self.resolve_potion_costs(
                     character,
                     upcoming,
                     run_seed,
-                    static_potion_costs=self.static_potion_costs,
                     possible_encounters=self.get_possible_encounters(),
                     probe_cache=self.probe_cache,
                     rollout_mode=self.rollout_mode,

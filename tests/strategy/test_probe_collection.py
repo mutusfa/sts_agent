@@ -244,7 +244,6 @@ class TestRunAct1Collection:
         )
         mock_planner = MagicMock()
         mock_planner.potion_costs = {}
-        mock_planner.static_potion_costs = None
 
         mock_obs = MagicMock()
         mock_obs.player_dead = False

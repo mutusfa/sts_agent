@@ -42,8 +42,8 @@ def main(*, seed: int | None = None) -> None:
         timeout_seconds=timeout,
         seed=seed,
     )
+    agent.static_potion_costs = _load_potion_costs()
     planner = MCTSPlanner(simulations=sim_nodes, max_nodes=sim_nodes, seed=seed)
-    planner.static_potion_costs = _load_potion_costs()
 
     result = run_act1(planner, seed=seed, strategy_agent=agent, use_map=True)
     print(

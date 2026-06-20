@@ -293,13 +293,73 @@ a better combat pilot yet.
   what happens at runtime. The oracle measures value *for the agent*, not deck
   strength as played by an expert. Keep notes/oracle scoped to that; don't let them
   masquerade as universal deckbuilding truth.
-- **Known accepted limitation:** open-loop MCTS won't pilot infinite / high-draw
-  decks well, and *sim count buys breadth, not closed-loop planning* — more sims
-  won't fix the inability to conditionally sequence on what you drew. Ironclad has
-  few such decks (they need rare card/relic combos), so the oracle undervalues a
-  small slice. But note it's also a **pivot-avoidance bias**: the agent will decline
-  to pick up the rare enabler (Corruption, Dead Branch, draw engine) that leads
-  there, not just play the finished deck poorly.
+
+### Known pilot limitations
+
+The limitations below are accepted for the current scope. Each also creates a
+**pivot-avoidance bias**: the agent declines to pick up the enabler that leads to
+the broken archetype, not just fails to play it once built.
+
+1. **Infinite / high-draw decks** — open-loop MCTS cannot condition on what you
+   drew mid-turn. Sim count buys breadth across RNG samples, not closed-loop
+   planning. More sims won't fix the inability to sequence on the cards currently
+   in hand. Ironclad has few such decks (they need rare card/relic combos like
+   Corruption + Dead Branch), so the blind spot is narrow — but it is systematic.
+   See *Deferred: horizon for high-action-count decks* below.
+
+2. **Block-as-damage archetypes (Body Slam + Calipers)** — this is primarily a
+   **strategy probe failure**, not a combat pilot failure. When Body Slam is
+   actually in hand, the MCTS tree (2-3 actions deep) can find the correct
+   within-turn ordering: "Defend → Body Slam" fits inside the PV and the tree
+   explores it directly. The combat pilot would likely play it correctly.
+   The problem is that the card never gets picked up, because probes are
+   dominated by the greedy rollout across many turns and multiple encounters.
+   The rollout plays Body Slam before block cards every time it controls play
+   (`ATTACK` tier 50 < `BLOCK` tier 60), so the measured value of adding Body
+   Slam to the deck is systematically depressed. This is pure pivot-avoidance
+   bias: the card appears weak at pick time, gets passed, and the archetype
+   never forms.
+   Calipers compounds this: retained block makes block a genuine cross-turn
+   resource (not just ephemeral), but the rollout can't see cross-turn value,
+   so the synergy is doubly invisible to the probe.
+
+### Deferred: archetype validation corpus
+
+The limitations above are currently argued from mechanism (rollout ordering,
+open-loop structure, probe depth). To make them rigorous without waiting for
+full run traces, build a **frozen archetype corpus** and measure where the
+pilot/probe stack actually fails.
+
+**Source:** Ironclad deck archetypes from community docs (e.g. Slay the Spire
+wiki) — hypothesis generators, not ground truth. Wiki "good deck" ≠ positive
+probe delta under *our* agent; the bench validates *our* blind spots.
+
+**Corpus shape** (~8–12 entries): for each archetype, a minimal
+Act-1-realizable deck (starter + a few key cards + 0–2 obtainable relics),
+one **pivot card** the archetype depends on, and a small encounter panel
+(stratified: scaling elites, multi-hit, burst hallway, etc.). Truncate wiki
+lists to cards/relics reachable in Act 1; note Act 2+ enablers as
+"expected invisible until later."
+
+**Two-layer measurement** — separates pivot-avoidance from pilot failure:
+
+| Layer | Question | How |
+|-------|----------|-----|
+| Probe delta | Does adding the pivot card look good at pick time? | `probe_with_card` vs baseline at **SimStrategyAgent budgets** (5k nodes/sims, multi-encounter panel) |
+| Combat pilot | Given the finished deck, does MCTS play it well? | Full combat replay (`MCTSPlanner` loop), same seeds |
+
+Interpretation: probe wrong + combat OK → pivot-avoidance (Body Slam). Both
+wrong → open-loop / infinite-style pilot limit. Probe OK + combat wrong → rare
+(tree enough to value, not to execute). Aggro/Anger-style decks are sanity
+controls — kill-first rollout should look strong.
+
+**Deliverable (when revisited):** `data/archetype_corpus.json` + a slow test or
+bench script emitting archetype × pivot × expected failure class × measured
+probe Δ × combat outcome. Gate rollout-policy changes on this corpus *and* the
+run-derived holdout (see *Deferred: rollout / completion policy*); micro-benches
+alone are not enough.
+
+Not scheduled for implementation now — notes only.
 
 ### Deferred: horizon for high-action-count decks
 
@@ -329,7 +389,8 @@ MCTS inherits the greedy rollout bias without the pruning payoff; see run-trace
 benchmarking above for measuring where that hurts (e.g. sentries, scaling
 fights, intentional early damage).
 
-Candidate directions when revisited — after a stratified holdout corpus exists:
+Candidate directions when revisited — after a stratified holdout corpus exists
+(and ideally the *archetype validation corpus* above):
 
 - Fight-conditioned rollout mode (scaling / multi-hit patterns vs stabilize)
 - Rollout truncation when already worse than best alive seen (telemetry hook

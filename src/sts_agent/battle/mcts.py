@@ -539,8 +539,6 @@ class MCTSPlanner:
         self.root_stable_early_stop = root_stable_early_stop
         self.rollout_mode = rollout_mode
         self.potion_costs: dict[str, float] = potion_costs or {}
-        # When set, skip dynamic evaluate_potions() and use these static costs.
-        self.static_potion_costs: dict[str, float] | None = None
         self.last_stats: dict[str, float] = {}
         self._node_store: dict[tuple, _Node] = {}
 

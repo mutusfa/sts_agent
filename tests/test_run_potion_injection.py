@@ -38,8 +38,9 @@ def test_combat_reuses_strategy_costs_when_bag_matches():
     combat = _combat_with_potion()
 
     with patch("sts_agent.run._run_battle", return_value=0):
-        with patch(
-            "sts_agent.strategy.evaluate_potions.resolve_potion_costs"
+        with patch.object(
+            BaseStrategyAgent,
+            "resolve_potion_costs",
         ) as mock_resolve:
             adapter.run_battle(combat)
 
@@ -61,8 +62,9 @@ def test_combat_refreshes_when_bag_stale():
     )
 
     with patch("sts_agent.run._run_battle", return_value=0):
-        with patch(
-            "sts_agent.strategy.evaluate_potions.resolve_potion_costs",
+        with patch.object(
+            BaseStrategyAgent,
+            "resolve_potion_costs",
             return_value={"BlockPotion": 5.0, "StrengthPotion": 3.0},
         ) as mock_resolve:
             adapter.run_battle(combat)
@@ -86,8 +88,9 @@ def test_combat_refreshes_when_no_prior_strategy_eval():
     combat = _combat_with_potion()
 
     with patch("sts_agent.run._run_battle", return_value=0):
-        with patch(
-            "sts_agent.strategy.evaluate_potions.resolve_potion_costs",
+        with patch.object(
+            BaseStrategyAgent,
+            "resolve_potion_costs",
             return_value={"BlockPotion": 5.0},
         ) as mock_resolve:
             adapter.run_battle(combat)
@@ -103,8 +106,9 @@ def test_skips_injection_when_no_potions():
     combat = build_combat("easy", "cultist", 0, character=Character())
 
     with patch("sts_agent.run._run_battle", return_value=0):
-        with patch(
-            "sts_agent.strategy.evaluate_potions.resolve_potion_costs"
+        with patch.object(
+            BaseStrategyAgent,
+            "resolve_potion_costs",
         ) as mock_resolve:
             adapter.run_battle(combat)
 
@@ -119,8 +123,9 @@ def test_clears_potion_costs_when_bag_empty():
     combat = build_combat("easy", "cultist", 0, character=Character())
 
     with patch("sts_agent.run._run_battle", return_value=0):
-        with patch(
-            "sts_agent.strategy.evaluate_potions.resolve_potion_costs"
+        with patch.object(
+            BaseStrategyAgent,
+            "resolve_potion_costs",
         ) as mock_resolve:
             adapter.run_battle(combat)
 
@@ -135,8 +140,9 @@ def test_skips_injection_for_tree_search_planner():
     combat = _combat_with_potion()
 
     with patch("sts_agent.run._run_battle", return_value=0):
-        with patch(
-            "sts_agent.strategy.evaluate_potions.resolve_potion_costs"
+        with patch.object(
+            BaseStrategyAgent,
+            "resolve_potion_costs",
         ) as mock_resolve:
             adapter.run_battle(combat)
 
@@ -145,22 +151,23 @@ def test_skips_injection_for_tree_search_planner():
 
 
 def test_static_potion_costs_bypass_dynamic_eval():
-    """Static costs should filter to held potions without calling resolve."""
+    """Static costs should filter to held potions without calling evaluate_potions."""
     planner = MCTSPlanner(simulations=1)
-    planner.static_potion_costs = {
+    strategy = SimStrategyAgent(seed=0)
+    strategy.static_potion_costs = {
         "BlockPotion": 5.0,
         "StrengthPotion": 9.0,
     }
-    adapter = _RunAgentAdapter(planner, SimStrategyAgent(seed=0))
+    adapter = _RunAgentAdapter(planner, strategy)
     combat = _combat_with_potion()
 
     with patch("sts_agent.run._run_battle", return_value=0):
         with patch(
-            "sts_agent.strategy.evaluate_potions.resolve_potion_costs"
-        ) as mock_resolve:
+            "sts_agent.strategy.evaluate_potions.evaluate_potions",
+        ) as mock_eval:
             adapter.run_battle(combat)
 
-    mock_resolve.assert_not_called()
+    mock_eval.assert_not_called()
     assert planner.potion_costs == {"BlockPotion": 5.0}
 
 

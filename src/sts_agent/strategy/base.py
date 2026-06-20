@@ -37,6 +37,8 @@ if TYPE_CHECKING:
     from sts_env.run.map import StSMap
     from sts_env.run.neow import NeowChoice, NeowOption
 
+    from .probe_data import ProbeCache
+
 
 def _normalize_map_edge(floor: int, edge: int | tuple[int, int]) -> tuple[int, int]:
     if isinstance(edge, tuple):
@@ -55,6 +57,7 @@ class BaseStrategyAgent:
         self._run_seed: int | None = None
         self._sts_map: StSMap | None = None
         self._map_committed_path: list[tuple[int, int]] = []
+        self.static_potion_costs: dict[str, float] | None = None
 
     @contextmanager
     def decision_budget(self, decision_type: str) -> Iterator[None]:
@@ -335,6 +338,41 @@ class BaseStrategyAgent:
         if not choices:
             return None
         return self.rng.choice(choices)
+
+    def resolve_potion_costs(
+        self,
+        character: Character,
+        upcoming: list[tuple[str, str]],
+        seed: int,
+        *,
+        possible_encounters: dict | None = None,
+        probe_cache: ProbeCache | None = None,
+        rollout_mode: str = "heuristic",
+        detail_out: dict[str, object] | None = None,
+    ) -> dict[str, float]:
+        """Resolve virtual HP costs for strategy probes and combat injection.
+
+        Returns an empty dict when the bag is empty.  When
+        :attr:`static_potion_costs` is set, filters to held potions.
+        Otherwise delegates to :func:`evaluate_potions` (whose internal
+        probes stay cost-free).
+        """
+        if not character.potions:
+            return {}
+        if self.static_potion_costs is not None:
+            held = set(character.potions)
+            return {p: c for p, c in self.static_potion_costs.items() if p in held}
+        from .evaluate_potions import evaluate_potions
+
+        return evaluate_potions(
+            character,
+            upcoming,
+            seed,
+            possible_encounters=possible_encounters,
+            probe_cache=probe_cache,
+            rollout_mode=rollout_mode,
+            detail_out=detail_out,
+        )
 
     def pick_potion_to_discard(
         self,

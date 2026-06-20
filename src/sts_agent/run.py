@@ -300,13 +300,7 @@ class _RunAgentAdapter:
         potion_detail: dict[str, object] | None = None,
     ) -> dict[str, float]:
         """Reuse strategy cache or refresh when the bag is stale."""
-        from .strategy.evaluate_potions import resolve_potion_costs
-
         bag = tuple(sorted(potions))
-        static = getattr(self._planner, "static_potion_costs", None)
-        if static is not None:
-            held = set(potions)
-            return {p: c for p, c in static.items() if p in held}
 
         cached = getattr(self._strategy, "_probe_potion_costs", None)
         cached_bag = getattr(self._strategy, "_probe_potion_costs_bag", None)
@@ -315,12 +309,10 @@ class _RunAgentAdapter:
 
         upcoming = self._conservative_upcoming_for_combat()
         probe_cache = getattr(self._strategy, "probe_cache", None)
-        static_strategy = getattr(self._strategy, "static_potion_costs", None)
-        costs = resolve_potion_costs(
+        costs = self._strategy.resolve_potion_costs(
             char,
             upcoming,
             self._run_seed,
-            static_potion_costs=static_strategy,
             possible_encounters=(
                 self._strategy.get_possible_encounters()
                 if hasattr(self._strategy, "get_possible_encounters")

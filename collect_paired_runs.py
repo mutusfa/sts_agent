@@ -161,9 +161,9 @@ def _run_one_seed(
         timeout_seconds=decision_timeout,
         seed=seed,
     )
-    planner = MCTSPlanner(simulations=combat_sims, max_nodes=combat_nodes, seed=seed)
     if static_potion_costs:
-        planner.static_potion_costs = static_potion_costs
+        baseline_agent.static_potion_costs = static_potion_costs
+    planner = MCTSPlanner(simulations=combat_sims, max_nodes=combat_nodes, seed=seed)
 
     try:
         with mlflow.start_run(run_name=f"baseline seed={seed}"):
@@ -224,9 +224,9 @@ def _run_one_seed(
         timeout_seconds=decision_timeout,
         seed=seed,
     )
-    cf_planner = MCTSPlanner(simulations=combat_sims, max_nodes=combat_nodes, seed=seed)
     if static_potion_costs:
-        cf_planner.static_potion_costs = static_potion_costs
+        cf_agent.static_potion_costs = static_potion_costs
+    cf_planner = MCTSPlanner(simulations=combat_sims, max_nodes=combat_nodes, seed=seed)
 
     try:
         cf_result = run_for_science(

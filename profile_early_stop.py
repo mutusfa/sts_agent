@@ -31,8 +31,8 @@ for seed in range(5):
         max_encounters_to_sim=3, sim_nodes=500, sim_sims=50,
         timeout_seconds=60, seed=seed,
     )
+    agent.static_potion_costs = costs
     planner = MCTSPlanner(simulations=500, max_nodes=500, seed=seed)
-    planner.static_potion_costs = costs
     result = run_act1(planner, seed=seed, strategy_agent=agent, use_map=True)
     print(f"  seed {seed}: victory={result.victory} floors={result.floors_cleared}")
 
