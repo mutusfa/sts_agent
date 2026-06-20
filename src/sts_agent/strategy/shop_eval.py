@@ -230,6 +230,15 @@ def evaluate_shop_option(
             **probe_kw,
         )
 
+    if not is_shop_action_affordable(action, inventory, character):
+        return ShopScore(
+            action=action,
+            total_expected_damage=float("inf"),
+            total_survival_rate=0.0,
+            worst_max_score=float("inf"),
+            price=price,
+        )
+
     if action.startswith("remove:"):
         card_id = action.split(":", 1)[1]
         damage, survival, worst, dists = _probe_action(
@@ -353,6 +362,44 @@ def _rank_remove_candidates(deck: list[str]) -> list[str]:
     return sorted(set(deck), key=sort_key)
 
 
+def is_shop_action_affordable(
+    action: str,
+    inventory: ShopInventory,
+    character: Character,
+) -> bool:
+    """Return whether *character* can pay for *action* right now."""
+    if action == "leave":
+        return True
+
+    if action.startswith("remove:"):
+        card_id = action.split(":", 1)[1]
+        return (
+            character.gold >= inventory.remove_cost
+            and card_id in character.deck
+        )
+
+    if action.startswith("buy_card:"):
+        idx = int(action.split(":", 1)[1])
+        card_id, price = inventory.cards[idx]
+        return bool(card_id) and character.gold >= price
+
+    if action.startswith("buy_relic:"):
+        idx = int(action.split(":", 1)[1])
+        entry = inventory.relics[idx]
+        return entry is not None and character.gold >= entry[1]
+
+    if action.startswith("buy_potion:"):
+        idx = int(action.split(":", 1)[1])
+        potion_id, price = inventory.potions[idx]
+        return (
+            bool(potion_id)
+            and character.gold >= price
+            and len(character.potions) < character.max_potion_slots
+        )
+
+    raise ValueError(f"Unknown shop action: {action!r}")
+
+
 def list_shop_candidates(
     inventory: ShopInventory,
     character: Character,
@@ -362,28 +409,32 @@ def list_shop_candidates(
     """Return affordable shop actions plus ``leave``."""
     candidates = ["leave"]
 
-    if character.gold >= inventory.remove_cost and character.deck:
+    if character.deck:
         remove_cards = _rank_remove_candidates(character.deck)
         if max_remove_candidates is not None:
             remove_cards = remove_cards[:max_remove_candidates]
         for card_id in remove_cards:
-            candidates.append(f"remove:{card_id}")
+            action = f"remove:{card_id}"
+            if is_shop_action_affordable(action, inventory, character):
+                candidates.append(action)
 
-    for i, (card_id, price) in enumerate(inventory.cards):
-        if card_id and character.gold >= price:
-            candidates.append(f"buy_card:{i}")
+    for i, (card_id, _price) in enumerate(inventory.cards):
+        if card_id:
+            action = f"buy_card:{i}"
+            if is_shop_action_affordable(action, inventory, character):
+                candidates.append(action)
 
     for i, entry in enumerate(inventory.relics):
-        if entry is not None and character.gold >= entry[1]:
-            candidates.append(f"buy_relic:{i}")
+        if entry is not None:
+            action = f"buy_relic:{i}"
+            if is_shop_action_affordable(action, inventory, character):
+                candidates.append(action)
 
-    for i, (potion_id, price) in enumerate(inventory.potions):
-        if (
-            potion_id
-            and character.gold >= price
-            and len(character.potions) < character.max_potion_slots
-        ):
-            candidates.append(f"buy_potion:{i}")
+    for i, (potion_id, _price) in enumerate(inventory.potions):
+        if potion_id:
+            action = f"buy_potion:{i}"
+            if is_shop_action_affordable(action, inventory, character):
+                candidates.append(action)
 
     return candidates
 

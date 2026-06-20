@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from sts_env.run.rng_streams import RunRNG
 from sts_env.run.character import Character
 from sts_env.run.shop import ShopInventory, buy_card, generate_shop
@@ -9,8 +11,10 @@ from sts_env.run.shop import ShopInventory, buy_card, generate_shop
 from sts_agent.strategy.shop_eval import (
     encounters_for_shop_probes,
     evaluate_shop_baseline,
+    evaluate_shop_option,
     execute_shop_action,
     format_shop_inventory,
+    is_shop_action_affordable,
     list_shop_candidates,
     parse_shop_actions,
 )
@@ -92,6 +96,66 @@ class TestListShopCandidates:
         candidates = list_shop_candidates(inv, ch)
         assert "leave" in candidates
         assert any(c.startswith("buy_card:") for c in candidates)
+
+    def test_excludes_unaffordable_actions(self):
+        ch = Character.ironclad()
+        ch.gold = 10
+        inv = ShopInventory(
+            cards=[("Inflame", 75)],
+            potions=[("FirePotion", 50)],
+            relics=[("MealTicket", 150)],
+            remove_cost=75,
+        )
+        candidates = list_shop_candidates(inv, ch)
+        assert candidates == ["leave"]
+
+    def test_excludes_potion_when_bag_full(self):
+        ch = Character.ironclad()
+        ch.gold = 500
+        ch.potions = ["FirePotion", "BlockPotion", "WeakPotion"]
+        inv = ShopInventory(
+            cards=[],
+            potions=[("FruitJuice", 50)],
+            relics=[None, None, None],
+            remove_cost=75,
+        )
+        candidates = list_shop_candidates(inv, ch)
+        assert not any(c.startswith("buy_potion:") for c in candidates)
+
+
+class TestIsShopActionAffordable:
+    def test_leave_always_affordable(self):
+        ch = Character.ironclad()
+        ch.gold = 0
+        inv = ShopInventory([], [], [None, None, None], 75)
+        assert is_shop_action_affordable("leave", inv, ch)
+
+
+class TestEvaluateShopOptionAffordability:
+    def test_skips_probe_for_unaffordable_buy(self):
+        ch = Character.ironclad()
+        ch.gold = 10
+        inv = ShopInventory(
+            cards=[("Inflame", 75)],
+            potions=[],
+            relics=[None, None, None],
+            remove_cost=75,
+        )
+        with patch(
+            "sts_agent.strategy.shop_eval._probe_action",
+        ) as mock_probe:
+            score = evaluate_shop_option(
+                "buy_card:0",
+                ch,
+                inv,
+                [("monster", "cultist")],
+                seed=0,
+                max_nodes=100,
+                simulations=100,
+            )
+        mock_probe.assert_not_called()
+        assert score.total_survival_rate == 0.0
+        assert score.total_expected_damage == float("inf")
 
 
 class TestEvaluateShopBaseline:
