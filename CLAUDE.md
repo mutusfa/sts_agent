@@ -5,9 +5,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-just test              # Run all tests (quiet)
+just test              # Run all tests (quiet, CPython)
 just test-v            # Run all tests (verbose)
 just run <ARGS>        # Run pytest with custom args
+
+# Full Act 1 runs (run_hermes.py)
+just run-sim --seed 42           # SimStrategyAgent on CPython (.venv)
+just run-llm --seed 42           # LLM StrategyAgent on CPython (needs DEEPSEEK_API_KEY)
+just pypy-sync                   # Create/sync .venv-pypy (once, after dep changes)
+just pypy-run --seed 42          # SimStrategyAgent on PyPy 3.11 (~40% faster)
+just pypy-test tests/strategy/ -q
+just pypy-shell                  # Interactive PyPy shell in .venv-pypy
 
 # Single test file or pattern
 python -m pytest tests/test_cli.py -v
@@ -21,6 +29,15 @@ sts-agent --encounter cultist --seed 0 --agent tree
 sts-agent --encounter jaw_worm --seed 0 --agent mcts --simulations 1000
 sts-agent battle --encounter small_slimes --seed 42 --agent random -vv
 ```
+
+## Python environments
+
+Two venvs; selection is explicit per `just` recipe (no global toggle):
+
+- **`.venv`** — CPython 3.13, direnv-activated (`.envrc`). `uv sync` installs base + dev + `llm` group (`dspy-ai`, full `mlflow`). Use for sim, LLM, and normal dev.
+- **`.venv-pypy`** — PyPy 3.11, sim-only. `just pypy-sync` installs base + dev, excludes `llm`. PyPy recipes use `env -u VIRTUAL_ENV UV_PROJECT_ENVIRONMENT=.venv-pypy` so direnv's CPython venv does not hijack uv.
+
+Entry points must not import `StrategyAgent` at module level on the PyPy path — `run_hermes.py` lazy-imports it only for `--agent llm`. `strategy/__init__.py` lazy-loads LLM exports via PEP 562 `__getattr__`.
 
 ## Concerns
 
@@ -40,7 +57,7 @@ Both `TreeSearchPlanner` and `MCTSPlanner` clone the `Combat` object to simulate
 **Strategy layer** (`src/sts_agent/strategy/`): Run-level decisions (route, card rewards, rest, shop, relics). Three implementations:
 - `BaseStrategyAgent` — random valid choices, serves as the base class
 - `SimStrategyAgent` — uses MCTS probes to evaluate card choices and route options
-- `StrategyAgent` (LLM) — `dspy.ReAct` with tools `simulate_upcoming` and `try_card`; needs `GLM_API_KEY` in `.env`
+- `StrategyAgent` (LLM) — `dspy.ReAct` with tools `simulate_upcoming` and `try_card`; needs `DEEPSEEK_API_KEY` in `.env` (CPython only)
 
 **Run orchestrator** (`src/sts_agent/run.py`): Chains combats into full runs. `run_act1()` walks a generated Act 1 map (15 floors), calling the battle planner for each combat and the strategy agent for all other decisions. MLflow spans are emitted per-floor. Returns a `RunResult` dataclass.
 
@@ -56,7 +73,7 @@ Both `TreeSearchPlanner` and `MCTSPlanner` clone the `Combat` object to simulate
 
 **Strategy agent injection**: `run_act1(planner, seed, strategy_agent=None)` defaults to `BaseStrategyAgent(seed=seed)` if `None`. Swap implementations without changing run logic.
 
-**MLflow tracing**: `setup_tracing()` in `tracing.py` enables DSPy autolog and writes to `sqlite:///traces.db`. `run_act1` and floor spans are decorated/wrapped with `@mlflow.trace`.
+**MLflow tracing**: `setup_tracing()` in `tracing.py` writes to `sqlite:///traces.db`. On CPython with the `llm` group installed, it also enables `mlflow.dspy.autolog()`. On PyPy (`mlflow-skinny` only), experiment/span logging still works; DSPy autolog is skipped. `run_act1` and floor spans use `@mlflow.trace`.
 
 ## Testing Notes
 

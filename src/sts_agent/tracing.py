@@ -15,6 +15,7 @@ Usage
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 import os
 from pathlib import Path
@@ -47,7 +48,10 @@ def setup_tracing(
     mlflow.set_tracking_uri(uri)
     mlflow.set_experiment(experiment_name)
 
-    mlflow.dspy.autolog()
+    if importlib.util.find_spec("dspy") is not None:
+        mlflow.dspy.autolog()
+    else:
+        log.debug("dspy not installed; skipping mlflow.dspy.autolog()")
 
     log.info("MLflow tracing enabled: experiment=%s uri=%s", experiment_name, uri)
 

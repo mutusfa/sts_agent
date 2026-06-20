@@ -20,7 +20,7 @@ import mlflow
 
 from sts_agent.battle.mcts import MCTSPlanner
 from sts_agent.run import format_potion_log, run_act1, RunResult
-from sts_agent.strategy import SimStrategyAgent, StrategyAgent
+from sts_agent.strategy import SimStrategyAgent
 from sts_agent.tracing import setup_tracing
 
 # Log to file for Hermes to read
@@ -109,6 +109,8 @@ def _build_strategy_agent(agent_type: str):
         # Lower sim budget for faster run (same as run_hermes.py)
         return SimStrategyAgent(max_encounters_to_sim=3, sim_nodes=1000, sim_sims=1000)
     elif agent_type == "llm":
+        from sts_agent.strategy import StrategyAgent
+
         return StrategyAgent()
     else:  # agent_type == "none"
         return None

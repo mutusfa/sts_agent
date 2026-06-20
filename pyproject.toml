@@ -6,12 +6,13 @@ readme = "README.md"
 authors = [
     { name = "Julius Juodagalvis", email = "julius.juodagalvis@gmail.com" }
 ]
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = [
-    "dspy-ai>=3.3.0b1",
-    "mlflow>=3.4",
+    "alembic>=1.13",
+    "mlflow-skinny>=3.4",
     "python-dotenv>=1.2.2",
     "rapidfuzz>=3.14.5",
+    "sqlalchemy>=2.0",
     "sts-env",
 ]
 
@@ -34,6 +35,13 @@ dev = [
     "pytest>=9.0.3",
     "pytest-explicit>=1.0.1",
 ]
+llm = [
+    "dspy-ai>=3.3.0b1",
+    "mlflow>=3.4",
+]
+
+[tool.uv]
+default-groups = ["dev", "llm"]
 
 [tool.pytest.ini_options]
 markers = ["slow: opt-in slow tests (run with --run-slow or --run-all)"]
