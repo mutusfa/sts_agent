@@ -69,6 +69,21 @@ class TestProbeCacheKey:
         )
         assert low != high
 
+    def test_potion_costs_part_of_key(self, ironclad):
+        no_cost = probe_cache_key(
+            ironclad, "easy", "jaw_worm", 99, max_nodes=100, simulations=100,
+        )
+        with_cost = probe_cache_key(
+            ironclad,
+            "easy",
+            "jaw_worm",
+            99,
+            max_nodes=100,
+            simulations=100,
+            potion_costs={"BlockPotion": 5.0},
+        )
+        assert no_cost != with_cost
+
 
 class TestProbeCache:
     def test_identical_calls_hit_cache(self, ironclad):

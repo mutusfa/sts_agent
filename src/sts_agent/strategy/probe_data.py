@@ -145,8 +145,14 @@ def probe_cache_key(
     max_nodes: int,
     simulations: int,
     rollout_mode: str = "heuristic",
+    potion_costs: dict[str, float] | None = None,
 ) -> tuple[Any, ...]:
     """Full cache key for one MCTS probe (encounter must be pool-resolved)."""
+    costs_key = (
+        frozenset(potion_costs.items())
+        if potion_costs
+        else None
+    )
     return (
         *character_probe_fingerprint(character),
         encounter_type,
@@ -155,6 +161,7 @@ def probe_cache_key(
         max_nodes,
         simulations,
         rollout_mode,
+        costs_key,
     )
 
 

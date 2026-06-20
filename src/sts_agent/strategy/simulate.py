@@ -289,6 +289,7 @@ def probe_encounter(
     simulations: int = 10_000,
     probe_cache: ProbeCache | None = None,
     rollout_mode: Literal["heuristic", "in_tree"] = "heuristic",
+    potion_costs: dict[str, float] | None = None,
 ) -> SimDistribution:
     """Probe an encounter with a single MCTS act() call.
 
@@ -313,6 +314,8 @@ def probe_encounter(
         MCTS simulation budget.
     probe_cache:
         Optional run-scoped cache; identical keys skip MCTS.
+    potion_costs:
+        Virtual HP cost per potion id; passed to combat MCTS rollouts.
 
     Returns
     -------
@@ -332,6 +335,7 @@ def probe_encounter(
         max_nodes=max_nodes,
         simulations=simulations,
         rollout_mode=rollout_mode,
+        potion_costs=potion_costs,
     )
 
     ctx = get_probe_context()
@@ -355,6 +359,7 @@ def probe_encounter(
         max_nodes=max_nodes,
         simulations=simulations,
         rollout_mode=rollout_mode,
+        potion_costs=potion_costs,
     )
     elapsed = perf_counter() - t0
 
@@ -374,6 +379,7 @@ def _probe_encounter_uncached(
     max_nodes: int,
     simulations: int,
     rollout_mode: Literal["heuristic", "in_tree"] = "heuristic",
+    potion_costs: dict[str, float] | None = None,
 ) -> SimDistribution:
     """Run MCTS for one probe (no cache). *encounter_* must be pool-resolved."""
     char_copy = copy.deepcopy(character)
@@ -385,6 +391,7 @@ def _probe_encounter_uncached(
         max_nodes=max_nodes,
         rollout_mode=rollout_mode,
         seed=seed,
+        potion_costs=potion_costs or {},
     )
 
     planner.act(combat)

@@ -175,6 +175,37 @@ def test_starter_deck_block_potion_cost_positive(monkeypatch):
     )
 
 
+def test_evaluate_potions_probes_do_not_pass_potion_costs(monkeypatch):
+    """Internal WITH/WITHOUT probes must stay cost-free."""
+    monkeypatch.setattr(
+        "sts_agent.strategy.evaluate_potions._PROBE_SIMULATIONS", 10
+    )
+    monkeypatch.setattr(
+        "sts_agent.strategy.evaluate_potions._PROBE_MAX_NODES", 50
+    )
+    monkeypatch.setattr(
+        "sts_agent.strategy.evaluate_potions._select_targets",
+        lambda upcoming, possible: [("easy", "jaw_worm", 1)],
+    )
+
+    char = _ironclad_with_potion()
+    with patch("sts_agent.strategy.evaluate_potions.probe_encounter") as mock_probe:
+        mock_probe.return_value = SimDistribution(
+            mean_score=10.0,
+            std_score=0.0,
+            max_score=10.0,
+            n=10,
+            deaths=0,
+            start_hp=80,
+            max_hp=80,
+            mean_damage_alive=10.0,
+        )
+        evaluate_potions(char, [], seed=42)
+
+    for call in mock_probe.call_args_list:
+        assert call.kwargs.get("potion_costs") in (None, {})
+
+
 def test_without_baseline_probed_once_per_target():
     """Empty-bag baseline should be cached once per target across potions."""
     char = Character.ironclad()

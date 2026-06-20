@@ -150,6 +150,7 @@ def _probe_action(
     simulations: int,
     probe_cache: ProbeCache | None = None,
     rollout_mode: str = "heuristic",
+    potion_costs: dict[str, float] | None = None,
 ) -> tuple[float, float, float, list[SimDistribution]]:
     dists: list[SimDistribution] = []
     for idx, (enc_type, enc_id) in enumerate(encounters):
@@ -160,6 +161,7 @@ def _probe_action(
                 max_nodes=max_nodes, simulations=simulations,
                 probe_cache=probe_cache,
                 rollout_mode=rollout_mode,
+                potion_costs=potion_costs,
             )
         )
     damage, survival, worst = _aggregate_probes(dists)
@@ -176,6 +178,7 @@ def evaluate_shop_baseline(
     out_dists: list[SimDistribution] | None = None,
     probe_cache: ProbeCache | None = None,
     rollout_mode: str = "heuristic",
+    potion_costs: dict[str, float] | None = None,
 ) -> ShopScore:
     """Score the current deck against upcoming encounters (leave shop)."""
     damage, survival, worst, dists = _probe_action(
@@ -187,6 +190,7 @@ def evaluate_shop_baseline(
         simulations=simulations,
         probe_cache=probe_cache,
         rollout_mode=rollout_mode,
+        potion_costs=potion_costs,
     )
     if out_dists is not None:
         out_dists.clear()
@@ -213,6 +217,7 @@ def evaluate_shop_option(
     probe_cache: ProbeCache | None = None,
     baseline: ShopScore | None = None,
     rollout_mode: str = "heuristic",
+    potion_costs: dict[str, float] | None = None,
 ) -> ShopScore:
     """Score a single shop action without mutating *character*."""
     price = _action_price(action, inventory)
@@ -221,6 +226,7 @@ def evaluate_shop_option(
         simulations=simulations,
         probe_cache=probe_cache,
         rollout_mode=rollout_mode,
+        potion_costs=potion_costs,
     )
 
     if action == "leave":

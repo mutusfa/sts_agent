@@ -49,6 +49,7 @@ from .probe_data import (
     decision_budget,
     probe_context,
 )
+from .evaluate_potions import resolve_potion_costs
 from .shop_eval import (
     encounters_for_shop_probes,
     evaluate_shop_baseline,
@@ -170,6 +171,7 @@ class SimStrategyAgent(BaseStrategyAgent):
         probe_collector: ProbeCollector | None = None,
         probe_jsonl: Path | str | None = None,
         rollout_mode: Literal["heuristic", "in_tree"] = "heuristic",
+        static_potion_costs: dict[str, float] | None = None,
     ) -> None:
         super().__init__(seed=seed)
         self.max_encounters = max_encounters_to_sim
@@ -177,7 +179,10 @@ class SimStrategyAgent(BaseStrategyAgent):
         self.sim_sims = sim_sims
         self.timeout_seconds = timeout_seconds
         self.rollout_mode = rollout_mode
+        self.static_potion_costs = static_potion_costs
         self.shop_max_remove_candidates = shop_max_remove_candidates
+        self._probe_potion_costs: dict[str, float] = {}
+        self._probe_potion_costs_bag: tuple[str, ...] | None = None
         self.probe_cache = ProbeCache()
         if probe_collector is not None:
             self.probe_collector = probe_collector
@@ -195,6 +200,87 @@ class SimStrategyAgent(BaseStrategyAgent):
         super().begin_map_run(sts_map, seed)
         self.probe_collector.run_seed = seed
         self.probe_cache.clear()
+        self._probe_potion_costs = {}
+        self._probe_potion_costs_bag = None
+
+    @staticmethod
+    def _potion_bag_fingerprint(character: Character) -> tuple[str, ...]:
+        return tuple(sorted(character.potions))
+
+    def _set_probe_potion_costs(
+        self,
+        costs: dict[str, float],
+        bag: tuple[str, ...],
+    ) -> None:
+        self._probe_potion_costs = dict(costs)
+        self._probe_potion_costs_bag = bag
+
+    def _conservative_upcoming(
+        self,
+        character: Character,
+        *,
+        sts_map: "StSMap | None" = None,
+        current_position: tuple[int, int] | None = None,
+    ) -> list[tuple[str, str]]:
+        from .map_routing import (
+            conservative_upcoming_for_potion_eval,
+            count_shops_visited,
+        )
+
+        map_ref = sts_map if sts_map is not None else self._sts_map
+        if map_ref is None:
+            return []
+        current = current_position
+        if current is None:
+            current = self._current_map_position(character)
+        shops = count_shops_visited(map_ref, self._committed_path())
+        return conservative_upcoming_for_potion_eval(
+            map_ref,
+            current,
+            shops_visited=shops,
+        )
+
+    def _ensure_probe_potion_costs(
+        self,
+        character: Character,
+        seed: int,
+        *,
+        sts_map: "StSMap | None" = None,
+        current_position: tuple[int, int] | None = None,
+    ) -> None:
+        bag = self._potion_bag_fingerprint(character)
+        if not bag:
+            self._probe_potion_costs = {}
+            self._probe_potion_costs_bag = bag
+            return
+        if self._probe_potion_costs_bag == bag and self._probe_potion_costs:
+            return
+
+        upcoming = self._conservative_upcoming(
+            character,
+            sts_map=sts_map,
+            current_position=current_position,
+        )
+        run_seed = self._run_seed if self._run_seed is not None else seed
+        try:
+            with self.decision_budget("potion_eval"):
+                costs = resolve_potion_costs(
+                    character,
+                    upcoming,
+                    run_seed,
+                    static_potion_costs=self.static_potion_costs,
+                    possible_encounters=self.get_possible_encounters(),
+                    probe_cache=self.probe_cache,
+                    rollout_mode=self.rollout_mode,
+                )
+        except TimeoutError:
+            log.warning(
+                "potion_eval timed out after %ss on floor %d — free potions",
+                self.timeout_seconds,
+                character.floor,
+            )
+            costs = {}
+        self._set_probe_potion_costs(costs, bag)
 
     @contextmanager
     def decision_budget(self, decision_type: str) -> Iterator[None]:
@@ -246,6 +332,8 @@ class SimStrategyAgent(BaseStrategyAgent):
             upcoming_encounters,
             seed,
             map_view,
+            sts_map=sts_map,
+            current_position=current_position,
         )
 
     @mlflow.trace(name="pick_card")
@@ -256,6 +344,9 @@ class SimStrategyAgent(BaseStrategyAgent):
         upcoming_encounters: list[tuple[str, str]],
         seed: int,
         map_view: str,
+        *,
+        sts_map: "StSMap | None" = None,
+        current_position: tuple[int, int] | None = None,
     ) -> str | None:
         """Traced pick_card body with persisted probe evaluations."""
         try:
@@ -266,6 +357,8 @@ class SimStrategyAgent(BaseStrategyAgent):
                     upcoming_encounters,
                     seed,
                     map_view,
+                    sts_map=sts_map,
+                    current_position=current_position,
                 )
         except TimeoutError:
             pick = self._pick_by_rarity(card_choices)
@@ -292,11 +385,22 @@ class SimStrategyAgent(BaseStrategyAgent):
         upcoming_encounters: list[tuple[str, str]],
         seed: int,
         map_view: str,
+        *,
+        sts_map: "StSMap | None" = None,
+        current_position: tuple[int, int] | None = None,
     ) -> str | None:
         """Traced pick_card body with persisted probe evaluations."""
         if not card_choices:
             set_span_attributes({"pick": "skip", "card_choices": ""})
             return None
+
+        if character.potions:
+            self._ensure_probe_potion_costs(
+                character,
+                seed,
+                sts_map=sts_map,
+                current_position=current_position,
+            )
 
         to_sim = _combat_encounters_only(upcoming_encounters[: self.max_encounters])
         if not to_sim:
@@ -432,6 +536,7 @@ class SimStrategyAgent(BaseStrategyAgent):
                     max_nodes=self.sim_nodes, simulations=self.sim_sims,
                     probe_cache=self.probe_cache,
                     rollout_mode=self.rollout_mode,
+                    potion_costs=self._probe_potion_costs,
                 )
             else:
                 dist = probe_with_card(
@@ -439,6 +544,7 @@ class SimStrategyAgent(BaseStrategyAgent):
                     max_nodes=self.sim_nodes, simulations=self.sim_sims,
                     probe_cache=self.probe_cache,
                     rollout_mode=self.rollout_mode,
+                    potion_costs=self._probe_potion_costs,
                 )
 
             total_expected_damage += dist.expected_damage
@@ -519,6 +625,9 @@ class SimStrategyAgent(BaseStrategyAgent):
             }
         )
 
+        if character.potions:
+            self._ensure_probe_potion_costs(character, seed)
+
         for iteration in range(10):
             candidates = list_shop_candidates(
                 inventory,
@@ -547,6 +656,7 @@ class SimStrategyAgent(BaseStrategyAgent):
                     out_dists=baseline_dists,
                     probe_cache=self.probe_cache,
                     rollout_mode=self.rollout_mode,
+                    potion_costs=self._probe_potion_costs,
                 )
             iteration_evals.append(
                 shop_score_to_dict(
@@ -583,6 +693,7 @@ class SimStrategyAgent(BaseStrategyAgent):
                         probe_cache=self.probe_cache,
                         baseline=baseline,
                         rollout_mode=self.rollout_mode,
+                        potion_costs=self._probe_potion_costs,
                     )
                 iteration_evals.append(
                     shop_score_to_dict(
@@ -664,6 +775,14 @@ class SimStrategyAgent(BaseStrategyAgent):
         """Pick the next map step using run-scoped probe cache."""
         from .map_routing import count_shops_visited, pick_fork_coord
 
+        if character.potions:
+            self._ensure_probe_potion_costs(
+                character,
+                seed,
+                sts_map=sts_map,
+                current_position=current,
+            )
+
         shops = (
             0
             if current is None
@@ -687,4 +806,5 @@ class SimStrategyAgent(BaseStrategyAgent):
             max_nodes=self.sim_nodes,
             simulations=self.sim_sims,
             rollout_mode=self.rollout_mode,
+            potion_costs=self._probe_potion_costs or None,
         )

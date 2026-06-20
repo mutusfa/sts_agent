@@ -277,6 +277,63 @@ class _RunAgentAdapter:
         )
         return path_to_upcoming(self._sts_map, suffix)
 
+    def _conservative_upcoming_for_combat(self) -> list[tuple[str, str]]:
+        """Conservative path for potion eval at combat entry."""
+        if self._sts_map is None or not self._path:
+            return []
+        from .strategy.map_routing import (
+            conservative_upcoming_for_potion_eval,
+            count_shops_visited,
+        )
+
+        current = self._path[-1] if self._walk_started else self._path[0]
+        shops = count_shops_visited(self._sts_map, self._path)
+        return conservative_upcoming_for_potion_eval(
+            self._sts_map, current, shops_visited=shops,
+        )
+
+    def _resolve_combat_potion_costs(
+        self,
+        char: Character,
+        potions: list[str],
+        *,
+        potion_detail: dict[str, object] | None = None,
+    ) -> dict[str, float]:
+        """Reuse strategy cache or refresh when the bag is stale."""
+        from .strategy.evaluate_potions import resolve_potion_costs
+
+        bag = tuple(sorted(potions))
+        static = getattr(self._planner, "static_potion_costs", None)
+        if static is not None:
+            held = set(potions)
+            return {p: c for p, c in static.items() if p in held}
+
+        cached = getattr(self._strategy, "_probe_potion_costs", None)
+        cached_bag = getattr(self._strategy, "_probe_potion_costs_bag", None)
+        if cached is not None and cached_bag == bag:
+            return dict(cached)
+
+        upcoming = self._conservative_upcoming_for_combat()
+        probe_cache = getattr(self._strategy, "probe_cache", None)
+        static_strategy = getattr(self._strategy, "static_potion_costs", None)
+        costs = resolve_potion_costs(
+            char,
+            upcoming,
+            self._run_seed,
+            static_potion_costs=static_strategy,
+            possible_encounters=(
+                self._strategy.get_possible_encounters()
+                if hasattr(self._strategy, "get_possible_encounters")
+                else None
+            ),
+            probe_cache=probe_cache,
+            rollout_mode=getattr(self._planner, "rollout_mode", "heuristic"),
+            detail_out=potion_detail,
+        )
+        if hasattr(self._strategy, "_set_probe_potion_costs"):
+            self._strategy._set_probe_potion_costs(costs, bag)
+        return costs
+
     def run_battle(self, combat: Combat) -> int:
         potions_before = (
             list(combat._state.potions)  # type: ignore[union-attr]
@@ -301,89 +358,57 @@ class _RunAgentAdapter:
         if hasattr(self._planner, "potion_costs") and hasattr(combat, "_state"):
             potions = combat._state.potions  # type: ignore[union-attr]
             if potions:
-                # Check for static costs — skip dynamic evaluation entirely
-                static = getattr(self._planner, "static_potion_costs", None)
-                if static is not None:
-                    # Only assign costs for potions actually held
-                    held = set(potions)
-                    self._last_potion_costs = {
-                        p: c for p, c in static.items() if p in held
-                    }
-                    self._planner.potion_costs = self._last_potion_costs
-                    log.debug("Static potion costs: %s", self._planner.potion_costs)
-                else:
-                    from .strategy.evaluate_potions import evaluate_potions
-                    from sts_env.run.character import Character
+                from sts_env.run.character import Character
 
-                    char = Character(
-                        player_hp=combat._state.player_hp,  # type: ignore[union-attr]
-                        player_max_hp=combat._state.player_max_hp,  # type: ignore[union-attr]
-                        deck=_deck_from_combat(combat),
-                        potions=list(potions),
-                    )
-                    upcoming = self._upcoming_encounters()
-                    floor = self._potion_tracker.current_floor
-                    probe_cache = getattr(self._strategy, "probe_cache", None)
-                    eval_kw = dict(
-                        possible_encounters=(
-                            self._strategy.get_possible_encounters()
-                            if hasattr(self._strategy, "get_possible_encounters")
-                            else None
-                        ),
-                        probe_cache=probe_cache,
-                    )
-                    try:
-                        with self._strategy.decision_budget("potion_eval"):
-                            if collector is not None:
-                                ctx = ProbeContext(
-                                    collector=collector,
-                                    decision_type="potion_eval",
-                                    floor=floor,
-                                    run_seed=self._run_seed,
-                                )
-                                with probe_context(ctx):
-                                    self._last_potion_costs = evaluate_potions(
-                                        char,
-                                        upcoming,
-                                        self._run_seed,
-                                        detail_out=potion_detail,
-                                        rollout_mode=getattr(
-                                            self._planner, "rollout_mode", "heuristic"
-                                        ),
-                                        **eval_kw,
-                                    )
-                            else:
-                                self._last_potion_costs = evaluate_potions(
-                                    char,
-                                    upcoming,
-                                    self._run_seed,
-                                    rollout_mode=getattr(
-                                        self._planner, "rollout_mode", "heuristic"
-                                    ),
-                                    **eval_kw,
-                                )
-                    except TimeoutError:
-                        timeout = getattr(self._strategy, "timeout_seconds", None)
-                        log.warning(
-                            "potion_eval timed out after %ss on floor %d — free potions",
-                            timeout,
-                            floor,
-                        )
-                        self._last_potion_costs = {}
-                        potion_detail = {"timeout": True}
-                    self._planner.potion_costs = self._last_potion_costs
-                    if collector is not None and potion_detail:
-                        collector.record(
-                            ProbeDecisionRecord(
+                char = Character(
+                    player_hp=combat._state.player_hp,  # type: ignore[union-attr]
+                    player_max_hp=combat._state.player_max_hp,  # type: ignore[union-attr]
+                    deck=_deck_from_combat(combat),
+                    potions=list(potions),
+                )
+                floor = self._potion_tracker.current_floor
+                try:
+                    with self._strategy.decision_budget("potion_eval"):
+                        if collector is not None:
+                            ctx = ProbeContext(
+                                collector=collector,
                                 decision_type="potion_eval",
                                 floor=floor,
-                                seed=self._run_seed,
-                                character_state=character_state_snapshot(char),
                                 run_seed=self._run_seed,
-                                extra=dict(potion_detail),
                             )
+                            with probe_context(ctx):
+                                self._last_potion_costs = self._resolve_combat_potion_costs(
+                                    char,
+                                    list(potions),
+                                    potion_detail=potion_detail,
+                                )
+                        else:
+                            self._last_potion_costs = self._resolve_combat_potion_costs(
+                                char,
+                                list(potions),
+                            )
+                except TimeoutError:
+                    timeout = getattr(self._strategy, "timeout_seconds", None)
+                    log.warning(
+                        "potion_eval timed out after %ss on floor %d — free potions",
+                        timeout,
+                        floor,
+                    )
+                    self._last_potion_costs = {}
+                    potion_detail = {"timeout": True}
+                self._planner.potion_costs = self._last_potion_costs
+                if collector is not None and potion_detail:
+                    collector.record(
+                        ProbeDecisionRecord(
+                            decision_type="potion_eval",
+                            floor=floor,
+                            seed=self._run_seed,
+                            character_state=character_state_snapshot(char),
+                            run_seed=self._run_seed,
+                            extra=dict(potion_detail),
                         )
-                    log.debug("Potion costs: %s", self._planner.potion_costs)
+                    )
+                log.debug("Potion costs: %s", self._planner.potion_costs)
             else:
                 self._planner.potion_costs = {}
         self._combat_count += 1

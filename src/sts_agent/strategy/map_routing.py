@@ -140,6 +140,7 @@ class ProbeConfig:
     max_nodes: int = 1000
     simulations: int = 300
     rollout_mode: str = "heuristic"
+    potion_costs: dict[str, float] | None = None
 
 
 def _card_slot_ev(room: Room) -> float:
@@ -387,6 +388,91 @@ def path_to_upcoming(
     return upcoming
 
 
+def _hard_fight_distance(
+    sts_map: StSMap,
+    path: list[tuple[int, int]],
+    start_pos: tuple[int, int],
+    *,
+    shops_visited: int,
+) -> tuple[int, float]:
+    """Distance to first elite after *start_pos*, else distance to boss.
+
+    Lower distance is more conservative for potion virtual-cost discounting.
+    Tie-break: higher path score (same heuristic as routing).
+    """
+    try:
+        start_idx = path.index(start_pos)
+    except ValueError:
+        start_idx = 0
+
+    elite_dist: int | None = None
+    boss_dist: int | None = None
+    for i in range(start_idx + 1, len(path)):
+        node = sts_map.get_node(*path[i])
+        if node is None:
+            continue
+        offset = i - start_idx
+        if node.room_type == RoomType.ELITE and elite_dist is None:
+            elite_dist = offset
+        if node.room_type == RoomType.BOSS:
+            boss_dist = offset
+            break
+
+    distance = elite_dist if elite_dist is not None else boss_dist
+    if distance is None:
+        distance = 999
+    path_score = score_path(sts_map, path, shops_visited=shops_visited)
+    return distance, -path_score
+
+
+def conservative_upcoming_for_potion_eval(
+    sts_map: StSMap,
+    current_pos: tuple[int, int] | None,
+    *,
+    shops_visited: int = 0,
+) -> list[tuple[str, str]]:
+    """Upcoming rooms on the most conservative forward path for potion eval.
+
+    Picks the path that reaches an elite soonest; if no elite lies ahead,
+    uses the path that reaches the boss soonest.  Intentionally pessimistic:
+    closer hard fights yield less ``FLOOR_DISCOUNT`` in ``evaluate_potions``.
+    """
+    if current_pos is None:
+        options = [(0, n.x) for n in sts_map.nodes.get(0, []) if n.edges]
+        if not options:
+            return []
+        best_path: list[tuple[int, int]] | None = None
+        best_key: tuple[int, float] | None = None
+        for start in options:
+            for path in enumerate_forward_paths(sts_map, start):
+                key = _hard_fight_distance(
+                    sts_map, path, start, shops_visited=shops_visited,
+                )
+                if best_key is None or key < best_key:
+                    best_key = key
+                    best_path = path
+        if best_path is None:
+            return []
+        return path_to_upcoming(sts_map, best_path)
+
+    paths = enumerate_forward_paths(sts_map, current_pos)
+    if not paths:
+        return []
+
+    best = min(
+        paths,
+        key=lambda p: _hard_fight_distance(
+            sts_map, p, current_pos, shops_visited=shops_visited,
+        ),
+    )
+    try:
+        start_idx = best.index(current_pos)
+    except ValueError:
+        start_idx = 0
+    suffix = best[start_idx + 1 :]
+    return path_to_upcoming(sts_map, suffix)
+
+
 def format_map_view(
     sts_map: StSMap,
     character: Character,
@@ -459,6 +545,7 @@ def _cached_probe(
         simulations=config.simulations,
         probe_cache=probe_cache,
         rollout_mode=config.rollout_mode,  # type: ignore[arg-type]
+        potion_costs=config.potion_costs,
     )
 
 
