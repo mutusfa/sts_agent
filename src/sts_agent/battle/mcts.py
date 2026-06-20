@@ -669,11 +669,10 @@ class MCTSPlanner:
                 outcome = terminal_score(current_combat)
                 _score_combat = current_combat
             else:
-                rollout_combat = current_combat.clone()
                 outcome = _heuristic_rollout(
-                    rollout_combat, potion_costs=self.potion_costs
+                    current_combat, potion_costs=self.potion_costs
                 )
-                _score_combat = rollout_combat
+                _score_combat = current_combat
 
             # --- Compute potion virtual cost ---
             _final_potions = _score_combat._state.potions  # type: ignore[union-attr]

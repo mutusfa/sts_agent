@@ -119,6 +119,20 @@ def test_converges_to_killing_move():
     assert planner.last_stats["max"] < 1.0
 
 
+def test_heuristic_mode_act_is_deterministic():
+    """Heuristic rollout must be reproducible for fixed combat + planner seeds."""
+    combat_a = _make_combat(seed=7, enemy_hp=80)
+    combat_b = _make_combat(seed=7, enemy_hp=80)
+    planner_a = MCTSPlanner(simulations=100, seed=42, rollout_mode="heuristic")
+    planner_b = MCTSPlanner(simulations=100, seed=42, rollout_mode="heuristic")
+
+    action_a = planner_a.act(combat_a)
+    action_b = planner_b.act(combat_b)
+
+    assert action_a == action_b
+    assert planner_a.last_stats == planner_b.last_stats
+
+
 # ---------------------------------------------------------------------------
 # 4. last_stats populated with correct keys
 # ---------------------------------------------------------------------------
