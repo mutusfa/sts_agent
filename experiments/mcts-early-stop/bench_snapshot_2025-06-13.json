@@ -1,0 +1,285 @@
+{
+  "by_mode": {
+    "combined": {
+      "n_cases": 20,
+      "overall": {
+        "sim_savings_mean": 0.8158,
+        "time_savings_mean": 0.827318519361062,
+        "action_match_rate": 1.0
+      },
+      "by_bucket": {
+        "high_hp": {
+          "n": 4,
+          "sim_savings_mean": 0.8925,
+          "sim_savings_median": 0.903,
+          "time_savings_mean": 0.9081178604773221,
+          "time_savings_median": 0.9246149249622924,
+          "stop_sim_fraction_mean": 0.1075,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 0.0,
+          "pv_terminal_rate": 0.0,
+          "root_stable_rate": 1.0
+        },
+        "mid_combat": {
+          "n": 4,
+          "sim_savings_mean": 0.7215,
+          "sim_savings_median": 0.8029999999999999,
+          "time_savings_mean": 0.7128226176974563,
+          "time_savings_median": 0.8129742079139823,
+          "stop_sim_fraction_mean": 0.2785,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 0.0,
+          "pv_terminal_rate": 0.0,
+          "root_stable_rate": 1.0
+        },
+        "multi_turn": {
+          "n": 4,
+          "sim_savings_mean": 0.7725,
+          "sim_savings_median": 0.827,
+          "time_savings_mean": 0.8073606971620098,
+          "time_savings_median": 0.8364059967709816,
+          "stop_sim_fraction_mean": 0.2275,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 0.0,
+          "pv_terminal_rate": 0.0,
+          "root_stable_rate": 1.0
+        },
+        "obvious_kill": {
+          "n": 4,
+          "sim_savings_mean": 0.92575,
+          "sim_savings_median": 0.9325,
+          "time_savings_mean": 0.9265058750344388,
+          "time_savings_median": 0.9335863452359111,
+          "stop_sim_fraction_mean": 0.07425,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 1.0,
+          "pv_terminal_rate": 1.0,
+          "root_stable_rate": 0.0
+        },
+        "short_fight": {
+          "n": 4,
+          "sim_savings_mean": 0.76675,
+          "sim_savings_median": 0.7765,
+          "time_savings_mean": 0.7817855464340835,
+          "time_savings_median": 0.7987150907566127,
+          "stop_sim_fraction_mean": 0.23325,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 1.0,
+          "pv_terminal_rate": 1.0,
+          "root_stable_rate": 0.0
+        }
+      },
+      "mismatches": []
+    },
+    "pv_terminal": {
+      "n_cases": 20,
+      "overall": {
+        "sim_savings_mean": 0.3385,
+        "time_savings_mean": 0.3047535596028048,
+        "action_match_rate": 1.0
+      },
+      "by_bucket": {
+        "high_hp": {
+          "n": 4,
+          "sim_savings_mean": 0.0,
+          "sim_savings_median": 0.0,
+          "time_savings_mean": -0.07671396393379476,
+          "time_savings_median": -0.08587673568595178,
+          "stop_sim_fraction_mean": 1.0,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 0.0,
+          "pv_terminal_rate": 0.0,
+          "root_stable_rate": 1.0
+        },
+        "mid_combat": {
+          "n": 4,
+          "sim_savings_mean": 0.0,
+          "sim_savings_median": 0.0,
+          "time_savings_mean": -0.06344721244185225,
+          "time_savings_median": -0.07106055396938882,
+          "stop_sim_fraction_mean": 1.0,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 0.0,
+          "pv_terminal_rate": 0.0,
+          "root_stable_rate": 1.0
+        },
+        "multi_turn": {
+          "n": 4,
+          "sim_savings_mean": 0.0,
+          "sim_savings_median": 0.0,
+          "time_savings_mean": -0.02878676670578953,
+          "time_savings_median": -0.04318654686035883,
+          "stop_sim_fraction_mean": 1.0,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 0.0,
+          "pv_terminal_rate": 0.0,
+          "root_stable_rate": 1.0
+        },
+        "obvious_kill": {
+          "n": 4,
+          "sim_savings_mean": 0.92575,
+          "sim_savings_median": 0.9325,
+          "time_savings_mean": 0.925706997763766,
+          "time_savings_median": 0.9338597791640396,
+          "stop_sim_fraction_mean": 0.07425,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 1.0,
+          "pv_terminal_rate": 1.0,
+          "root_stable_rate": 0.0
+        },
+        "short_fight": {
+          "n": 4,
+          "sim_savings_mean": 0.76675,
+          "sim_savings_median": 0.7765,
+          "time_savings_mean": 0.7670087433316948,
+          "time_savings_median": 0.7722673015326311,
+          "stop_sim_fraction_mean": 0.23325,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 1.0,
+          "pv_terminal_rate": 1.0,
+          "root_stable_rate": 0.0
+        }
+      },
+      "mismatches": []
+    },
+    "root_stable": {
+      "n_cases": 20,
+      "overall": {
+        "sim_savings_mean": 0.6346,
+        "time_savings_mean": 0.6384527627380825,
+        "action_match_rate": 1.0
+      },
+      "by_bucket": {
+        "high_hp": {
+          "n": 4,
+          "sim_savings_mean": 0.8925,
+          "sim_savings_median": 0.903,
+          "time_savings_mean": 0.9043499083335454,
+          "time_savings_median": 0.9195495044455989,
+          "stop_sim_fraction_mean": 0.1075,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 0.0,
+          "pv_terminal_rate": 0.0,
+          "root_stable_rate": 1.0
+        },
+        "mid_combat": {
+          "n": 4,
+          "sim_savings_mean": 0.7215,
+          "sim_savings_median": 0.8029999999999999,
+          "time_savings_mean": 0.7302594290601568,
+          "time_savings_median": 0.8180304959782035,
+          "stop_sim_fraction_mean": 0.2785,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 0.0,
+          "pv_terminal_rate": 0.0,
+          "root_stable_rate": 1.0
+        },
+        "multi_turn": {
+          "n": 4,
+          "sim_savings_mean": 0.7725,
+          "sim_savings_median": 0.827,
+          "time_savings_mean": 0.7897305611859281,
+          "time_savings_median": 0.8465739865460409,
+          "stop_sim_fraction_mean": 0.2275,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 0.0,
+          "pv_terminal_rate": 0.0,
+          "root_stable_rate": 1.0
+        },
+        "obvious_kill": {
+          "n": 4,
+          "sim_savings_mean": 0.4165,
+          "sim_savings_median": 0.388,
+          "time_savings_mean": 0.4003157151768108,
+          "time_savings_median": 0.3575270903666793,
+          "stop_sim_fraction_mean": 0.5835,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 1.0,
+          "pv_terminal_rate": 1.0,
+          "root_stable_rate": 0.5
+        },
+        "short_fight": {
+          "n": 4,
+          "sim_savings_mean": 0.37,
+          "sim_savings_median": 0.325,
+          "time_savings_mean": 0.3676081999339712,
+          "time_savings_median": 0.32930315816526673,
+          "stop_sim_fraction_mean": 0.63,
+          "action_match_rate": 1.0,
+          "root_lex_match_rate": 1.0,
+          "pv_zero_damage_confirmed_rate": 1.0,
+          "pv_terminal_rate": 1.0,
+          "root_stable_rate": 0.5
+        }
+      },
+      "mismatches": []
+    }
+  },
+  "mismatches": [],
+  "verdict": [
+    "combined: obvious_kill action match OK",
+    "combined: hard buckets action match OK",
+    "combined: action_match_rate=100%",
+    "obvious_kill: strong sim savings with 0 mismatches (pv_terminal)",
+    "short_fight: good sim savings with 0 mismatches (pv_terminal)",
+    "pv_terminal: action_match_rate=100%",
+    "multi_turn: sim savings >20% with 0 mismatches (root_stable)",
+    "mid_combat: sim savings >20% with 0 mismatches (root_stable)",
+    "high_hp: sim savings >20% with 0 mismatches (root_stable)",
+    "root_stable: action_match_rate=100%",
+    "Recommendation: keep early stop off by default until bench confirms action_match_rate=100% for your deployment modes"
+  ],
+  "budgets": [
+    500,
+    1000,
+    5000,
+    10000
+  ],
+  "modes": [
+    "baseline",
+    "pv_terminal",
+    "root_stable",
+    "combined"
+  ],
+  "cases": [
+    {
+      "bucket": "obvious_kill",
+      "label": "cultist_hp1",
+      "seed": 0
+    },
+    {
+      "bucket": "short_fight",
+      "label": "cultist_hp12",
+      "seed": 0
+    },
+    {
+      "bucket": "multi_turn",
+      "label": "jaw_worm_t0",
+      "seed": 0
+    },
+    {
+      "bucket": "mid_combat",
+      "label": "jaw_worm_t2",
+      "seed": 0
+    },
+    {
+      "bucket": "high_hp",
+      "label": "cultist_hp80",
+      "seed": 0
+    }
+  ]
+}
