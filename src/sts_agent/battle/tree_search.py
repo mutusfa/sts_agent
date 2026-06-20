@@ -54,11 +54,12 @@ returns (== cutoff, a lower bound) are not stored.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import logging
 import math
 
 from sts_env.combat import Action, Combat
-from sts_env.combat.cards import CardSpec, CardType
+from sts_env.combat.cards import CardSpec, CardType, get_spec
 from sts_env.combat.state import ActionType
 from sts_env.combat.card import Card
 
@@ -140,7 +141,7 @@ def _state_key(combat: Combat) -> tuple:
 
 
 # ---------------------------------------------------------------------------
-# Move ordering — spec-driven tiers (computed per action, no cache)
+# Move ordering — spec-driven tiers (static per card_id, cached)
 # ---------------------------------------------------------------------------
 
 # Lower = tried first.  Spaced by 10 so new tiers can slot between.
@@ -179,11 +180,8 @@ def _effective_attack(spec: CardSpec, upgraded: bool) -> int:
     return _effective_int(spec, "attack", upgraded)
 
 
-def _card_play_tier(card: Card) -> int:
-    """Return move-order tier for a card play from spec + upgrade suffix."""
-    spec = card.spec
-    upgraded = card.upgraded
-
+def _tier_from_spec(spec: CardSpec, upgraded: bool) -> int:
+    """Return move-order tier from spec + upgrade flag."""
     if spec.card_type == CardType.POWER:
         return _TIER_POWER
     if spec.custom is not None or spec.eot_resolve is not None:
@@ -197,20 +195,55 @@ def _card_play_tier(card: Card) -> int:
     return _TIER_FALLBACK
 
 
-def _order_key(action: Action, combat: Combat) -> tuple:
+@functools.lru_cache(maxsize=None)
+def _card_order_static(card_id: str) -> tuple[int, bool]:
+    """Memoized (tier, is_attack) for a card_id — independent of combat state."""
+    spec = get_spec(card_id)
+    upgraded = card_id.endswith("+")
+    return _tier_from_spec(spec, upgraded), _effective_attack(spec, upgraded) > 0
+
+
+def _card_play_tier(card: Card) -> int:
+    """Return move-order tier for a card play from spec + upgrade suffix."""
+    return _card_order_static(card.card_id)[0]
+
+
+def _action_dedupe_key(action: Action, s) -> tuple:  # type: ignore[no-untyped-def]
+    """Type-tagged dedup key; PLAY_CARD callers should pass pre-fetched card when batching."""
+    if action.action_type == ActionType.PLAY_CARD:
+        card: Card = s.piles.hand[action.hand_index]
+        return ("CARD", card.card_id, card.cost_override, action.target_index)
+    if action.action_type == ActionType.USE_POTION:
+        potion_id = s.potions[action.potion_index]
+        return ("USE", potion_id, action.target_index)
+    if action.action_type == ActionType.DISCARD_POTION:
+        potion_id = s.potions[action.potion_index]
+        return ("DISCARD", potion_id)
+    if action.action_type == ActionType.CHOOSE_CARD:
+        return ("CHOOSE", action.choice_index)
+    if action.action_type == ActionType.SKIP_CHOICE:
+        return ("SKIP",)
+    return ("END",)
+
+
+def _play_card_order_key(card: Card, action: Action, s) -> tuple:  # type: ignore[no-untyped-def]
+    """Sort key for PLAY_CARD: (tier, effective_cost, target_hp, card_id)."""
+    tier, is_attack = _card_order_static(card.card_id)
+    effective_cost = card.effective_cost(s.energy)
+    target_hp = 0
+    if is_attack:
+        ti = action.target_index
+        if 0 <= ti < len(s.enemies):
+            target_hp = s.enemies[ti].hp
+    return (tier, effective_cost, target_hp, card.card_id)
+
+
+def _action_order_key(action: Action, combat: Combat) -> tuple:
     """Sort key for move ordering: (tier, effective_cost, target_hp, label)."""
     s = combat._state  # type: ignore[union-attr]
     if action.action_type == ActionType.PLAY_CARD:
         card: Card = s.piles.hand[action.hand_index]
-        spec = card.spec
-        tier = _card_play_tier(card)
-        effective_cost = card.effective_cost(s.energy)
-        target_hp = 0
-        if _effective_attack(spec, card.upgraded) > 0:
-            ti = action.target_index
-            if 0 <= ti < len(s.enemies):
-                target_hp = s.enemies[ti].hp
-        return (tier, effective_cost, target_hp, card.card_id)
+        return _play_card_order_key(card, action, s)
     if action.action_type == ActionType.USE_POTION:
         potion_id = s.potions[action.potion_index] if action.potion_index < len(s.potions) else ""
         return (_TIER_USE_POTION, 0, 0, potion_id)
@@ -224,9 +257,28 @@ def _order_key(action: Action, combat: Combat) -> tuple:
     return (_TIER_END_TURN, 0, 0, "")
 
 
+def _order_key(action: Action, combat: Combat) -> tuple:
+    """Sort key for move ordering: (tier, effective_cost, target_hp, label)."""
+    return _action_order_key(action, combat)
+
+
 def _ordered_actions(combat: Combat) -> list[Action]:
     """Return deduplicated actions sorted by move-ordering heuristic."""
-    return sorted(_dedupe_actions(combat), key=lambda a: _order_key(a, combat))
+    s = combat._state  # type: ignore[union-attr]
+    seen: set[tuple] = set()
+    entries: list[tuple[tuple, Action]] = []
+    for action in combat.valid_actions():
+        if action.action_type == ActionType.PLAY_CARD:
+            card: Card = s.piles.hand[action.hand_index]
+            dedup_key = ("CARD", card.card_id, card.cost_override, action.target_index)
+            order_key = _play_card_order_key(card, action, s)
+        else:
+            dedup_key = _action_dedupe_key(action, s)
+            order_key = _action_order_key(action, combat)
+        if dedup_key not in seen:
+            seen.add(dedup_key)
+            entries.append((order_key, action))
+    return [action for _, action in sorted(entries, key=lambda e: e[0])]
 
 
 def _dedupe_actions(combat: Combat) -> list[Action]:
@@ -241,21 +293,7 @@ def _dedupe_actions(combat: Combat) -> list[Action]:
     seen: set[tuple] = set()
     result: list[Action] = []
     for action in combat.valid_actions():
-        if action.action_type == ActionType.PLAY_CARD:
-            card: Card = s.piles.hand[action.hand_index]
-            key: tuple = ("CARD", card.card_id, card.cost_override, action.target_index)
-        elif action.action_type == ActionType.USE_POTION:
-            potion_id = s.potions[action.potion_index]
-            key = ("USE", potion_id, action.target_index)
-        elif action.action_type == ActionType.DISCARD_POTION:
-            potion_id = s.potions[action.potion_index]
-            key = ("DISCARD", potion_id)
-        elif action.action_type == ActionType.CHOOSE_CARD:
-            key = ("CHOOSE", action.choice_index)
-        elif action.action_type == ActionType.SKIP_CHOICE:
-            key = ("SKIP",)
-        else:
-            key = ("END",)
+        key = _action_dedupe_key(action, s)
         if key not in seen:
             seen.add(key)
             result.append(action)

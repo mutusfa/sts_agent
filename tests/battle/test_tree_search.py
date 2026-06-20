@@ -16,7 +16,13 @@ from sts_env.combat.state import ActionType
 
 from sts_agent.battle import RandomAgent, TreeSearchPlanner, run_agent, run_planner
 from sts_agent.battle.base import terminal_score
-from sts_agent.battle.tree_search import SearchBudgetExceeded, _ordered_actions
+from sts_agent.battle.tree_search import (
+    SearchBudgetExceeded,
+    _card_order_static,
+    _effective_attack,
+    _ordered_actions,
+    _tier_from_spec,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -283,6 +289,28 @@ def test_node_budget_50hp_cultist():
 # ---------------------------------------------------------------------------
 # Move ordering heuristic
 # ---------------------------------------------------------------------------
+
+
+def test_card_order_static_matches_fresh_recompute():
+    """Memoized (tier, is_attack) must match a fresh spec recompute per card_id."""
+    card_ids = [
+        "Strike",
+        "Bash",
+        "Clothesline",
+        "Defend",
+        "Inflame",
+        "BodySlam",
+        "ShrugItOff",
+        "Bash+",
+    ]
+    for card_id in card_ids:
+        spec = get_spec(card_id)
+        upgraded = card_id.endswith("+")
+        expected_tier = _tier_from_spec(spec, upgraded)
+        expected_is_attack = _effective_attack(spec, upgraded) > 0
+        tier, is_attack = _card_order_static(card_id)
+        assert tier == expected_tier, card_id
+        assert is_attack == expected_is_attack, card_id
 
 
 def _play_card_order(combat: Combat) -> list[str]:
