@@ -39,10 +39,18 @@ llm = [
     "dspy-ai>=3.3.0b1",
     "mlflow>=3.4",
 ]
+experiments = [
+    "lightgbm>=4.6.0",
+    "matplotlib>=3.10.0",
+    "pandas>=2.2.0",
+    "pyarrow>=19.0.0",
+    "scikit-learn>=1.6.0",
+]
 
 [tool.uv]
 default-groups = ["dev", "llm"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 markers = ["slow: opt-in slow tests (run with --run-slow or --run-all)"]
 explicit-only = ["slow"]
