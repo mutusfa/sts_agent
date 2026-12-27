@@ -257,20 +257,30 @@ class BaseStrategyAgent:
         character: Character,
         **kwargs: object,
     ) -> str | None:
-        """Pick a random card to remove from the deck. None = skip."""
-        if not character.deck:
+        """Pick a random card to remove from the deck. None = skip.
+
+        ``candidates`` (when the env passes it, e.g. Empty Cage) restricts the
+        choice to eligible cards.
+        """
+        pool = list(kwargs.get("candidates") or character.deck)
+        if not pool:
             return None
-        return self.rng.choice(character.deck)
+        return self.rng.choice(pool)
 
     def pick_card_to_transform(
         self,
         character: Character,
         **kwargs: object,
     ) -> str | None:
-        """Pick a random card to transform. None = skip."""
-        if not character.deck:
+        """Pick a random card to transform. None = skip.
+
+        ``candidates`` (when the env passes it, e.g. Astrolabe) restricts the
+        choice to eligible cards.
+        """
+        pool = list(kwargs.get("candidates") or character.deck)
+        if not pool:
             return None
-        return self.rng.choice(character.deck)
+        return self.rng.choice(pool)
 
     def pick_card_to_upgrade(
         self,

@@ -57,9 +57,11 @@ import dataclasses
 import functools
 import logging
 import math
+import operator
 
 from sts_env.combat import Action, Combat
 from sts_env.combat.cards import CardSpec, CardType, get_spec
+from sts_env.combat.powers import Powers
 from sts_env.combat.state import ActionType
 from sts_env.combat.card import Card
 
@@ -72,22 +74,23 @@ class SearchBudgetExceeded(Exception):
     """Raised when the node-expansion budget is exhausted."""
 
 
+_POWERS_LIST_FIELDS = frozenset(
+    f.name for f in dataclasses.fields(Powers) if f.default_factory is list  # type: ignore[comparison-overlap]
+)
+_POWERS_SCALAR_GETTER = operator.attrgetter(
+    *(f.name for f in dataclasses.fields(Powers) if f.name not in _POWERS_LIST_FIELDS)
+)
+
+
 def _powers_key(powers) -> tuple:  # type: ignore[no-untyped-def]
-    """Hashable key for a Powers instance — manual field access (no astuple)."""
-    return (
-        powers.strength, powers.vulnerable, powers.weak, powers.frail,
-        powers.ritual, powers.ritual_just_applied, powers.curl_up, powers.angry,
-        powers.spore_cloud, powers.entangled, powers.dexterity, powers.thorns,
-        powers.metallicize, powers.strength_loss_eot, powers.dexterity_loss_eot,
-        powers.strength_loss_this_turn, powers.asleep, powers.enemy_metallicize,
-        powers.dark_embrace, powers.feel_no_pain, powers.juggernaut, powers.brutality,
-        powers.demon_form, powers.berserk_energy, powers.corruption, powers.double_tap,
-        powers.rage_block, powers.artifact, powers.no_card_block_turns,
-        powers.panache_counter, powers.panache_damage, powers.magnetism,
-        powers.sadistic_nature,
-        tuple(powers.bomb_fuses) if powers.bomb_fuses else (),
-        powers.mayhem, powers.cards_played_this_turn, powers.combust,
-        powers.combust_dmg, powers.mode_shift, powers.sharp_hide,
+    """Hashable key over EVERY Powers field.
+
+    Derived from the dataclass so a power added in sts_env (Act 2: flight,
+    malleable, hex, confused, intangible, minion, ...) can't silently collide
+    two different states in the transposition table.
+    """
+    return _POWERS_SCALAR_GETTER(powers) + tuple(
+        tuple(getattr(powers, name)) for name in _POWERS_LIST_FIELDS
     )
 
 
@@ -103,7 +106,9 @@ def _state_key_base(combat: Combat) -> tuple:
     s = combat._state  # type: ignore[union-attr]
     enemies_key = tuple(
         (e.name, e.hp, e.max_hp, e.block, _powers_key(e.powers),
-         tuple(e.move_history), e.misc, e.pending_split, e.pending_mode_shift, e.is_escaping)
+         tuple(e.move_history), e.misc, e.pending_split, e.pending_mode_shift, e.is_escaping,
+         e.forced_move, e.stasis_card.to_key() if e.stasis_card is not None else None,
+         e.gold_stolen, e.skill_played_str)
         for e in s.enemies
     )
     return (
