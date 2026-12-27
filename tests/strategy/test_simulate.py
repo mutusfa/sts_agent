@@ -6,7 +6,7 @@ from sts_env.run.character import Character
 
 from sts_agent.strategy.simulate import (
     SimDistribution,
-    _ACT1_POOLS,
+    encounter_pools,
     get_encounter_pool,
     probe_after_rest,
     probe_encounter,
@@ -148,25 +148,25 @@ class TestGetEncounterPool:
         """Empty encounter_id → pool keyed by room_type."""
         pool = get_encounter_pool("monster", "")
         assert pool is not None
-        assert pool == _ACT1_POOLS["monster"]
+        assert pool == encounter_pools(1)["monster"]
 
     def test_empty_encounter_id_elite(self):
         """Empty encounter_id + elite room_type → elite pool."""
         pool = get_encounter_pool("elite", "")
         assert pool is not None
-        assert pool == _ACT1_POOLS["elite"]
+        assert pool == encounter_pools(1)["elite"]
 
     def test_pool_name_as_encounter_id_returns_pool(self):
         """Passing 'elite' as encounter_id is detected as a pool reference."""
         pool = get_encounter_pool("elite", "elite")
         assert pool is not None
-        assert pool == _ACT1_POOLS["elite"]
+        assert pool == encounter_pools(1)["elite"]
 
     def test_monster_as_encounter_id_returns_pool(self):
         """Passing 'monster' as encounter_id is detected as a pool reference."""
         pool = get_encounter_pool("monster", "monster")
         assert pool is not None
-        assert pool == _ACT1_POOLS["monster"]
+        assert pool == encounter_pools(1)["monster"]
 
     def test_specific_encounter_id_returns_none(self):
         """Specific enemy name → None (not a pool reference)."""

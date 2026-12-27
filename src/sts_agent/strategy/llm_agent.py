@@ -225,6 +225,7 @@ def _probe_encounter(
     label_prefix: str,
     max_nodes: int,
     base_simulations: int = 100,
+    act: int = 1,
 ) -> str:
     """Run probe(s) and return formatted results for a pool or specific encounter.
 
@@ -246,6 +247,8 @@ def _probe_encounter(
     base_simulations:
         Rollout count used for each enemy in the pool path (default 100).
         Specific encounters always use 300 rollouts for higher accuracy.
+    act:
+        Act whose pools resolve pool references (``character.act``).
 
     Returns
     -------
@@ -253,7 +256,7 @@ def _probe_encounter(
     """
     import random as _random
 
-    pool = get_encounter_pool(room_type, encounter_id)
+    pool = get_encounter_pool(room_type, encounter_id, act=act)
     if pool is not None:
         pool_label = encounter_id if encounter_id else room_type
         rng = _random.Random(seed)
@@ -383,6 +386,7 @@ def _make_tools(
             "Baseline",
             max_nodes,
             max_simulations,
+            act=character.act,
         )
         if sim_log is not None:
             sim_log.append(formatted)
@@ -421,6 +425,7 @@ def _make_tools(
             f"With {card_id}",
             max_nodes,
             max_simulations,
+            act=character.act,
         )
         if sim_log is not None:
             sim_log.append(formatted)
@@ -461,6 +466,7 @@ def _make_tools(
             f"With {card_id}+",
             max_nodes,
             max_simulations,
+            act=character.act,
         )
         if sim_log is not None:
             sim_log.append(formatted)
@@ -499,6 +505,7 @@ def _make_tools(
             f"Without {card_id}",
             max_nodes,
             max_simulations,
+            act=character.act,
         )
         if sim_log is not None:
             sim_log.append(formatted)
@@ -540,6 +547,7 @@ def _make_tools(
             "After rest",
             max_nodes,
             max_simulations,
+            act=character.act,
         )
         if sim_log is not None:
             sim_log.append(formatted)
@@ -634,6 +642,7 @@ def _make_shop_tools(
             f"With relic {relic_id}",
             max_nodes,
             max_simulations,
+            act=character.act,
         )
         if sim_log is not None:
             sim_log.append(formatted)

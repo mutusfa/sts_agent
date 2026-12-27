@@ -35,7 +35,7 @@ from sts_agent.strategy.llm_agent import (
     _make_tools,
 )
 from sts_agent.strategy import llm_agent
-from sts_agent.strategy.simulate import SimDistribution, _resolve_enc, _ACT1_POOLS
+from sts_agent.strategy.simulate import SimDistribution, _resolve_enc, encounter_pools
 
 
 def _choices(*card_ids: str) -> list[CardInfo]:
@@ -313,28 +313,36 @@ class TestResolveEnc:
     def test_monster_samples_from_combined_pool(self):
         """'monster' with empty id returns a valid (easy|hard, enc_id) pair."""
         enc_type, enc_id = _resolve_enc("monster", "", 42)
-        valid_pairs = _ACT1_POOLS["monster"]
+        valid_pairs = encounter_pools(1)["monster"]
         assert (enc_type, enc_id) in valid_pairs
 
     def test_elite_samples_from_elite_pool(self):
         enc_type, enc_id = _resolve_enc("elite", "", 42)
-        assert (enc_type, enc_id) in _ACT1_POOLS["elite"]
+        assert (enc_type, enc_id) in encounter_pools(1)["elite"]
 
     def test_boss_samples_from_boss_pool(self):
         enc_type, enc_id = _resolve_enc("boss", "", 42)
-        assert (enc_type, enc_id) in _ACT1_POOLS["boss"]
+        assert (enc_type, enc_id) in encounter_pools(1)["boss"]
 
     def test_easy_samples_from_easy_pool(self):
         enc_type, enc_id = _resolve_enc("easy", "", 42)
-        assert (enc_type, enc_id) in _ACT1_POOLS["easy"]
+        assert (enc_type, enc_id) in encounter_pools(1)["easy"]
 
     def test_hard_samples_from_hard_pool(self):
         enc_type, enc_id = _resolve_enc("hard", "", 42)
-        assert (enc_type, enc_id) in _ACT1_POOLS["hard"]
+        assert (enc_type, enc_id) in encounter_pools(1)["hard"]
 
     def test_deterministic_same_seed(self):
         """Same seed always returns the same encounter."""
         assert _resolve_enc("monster", "", 99) == _resolve_enc("monster", "", 99)
+
+    def test_act2_pools_come_from_env(self):
+        from sts_env.run.encounter_queue import ACT_POOLS
+
+        enc_type, enc_id = _resolve_enc("boss", "", 42, act=2)
+        assert enc_type == "boss" and enc_id in ACT_POOLS[2].bosses
+        enc_type, enc_id = _resolve_enc("monster", "", 7, act=2)
+        assert enc_id in (*ACT_POOLS[2].weak, *ACT_POOLS[2].strong)
 
     def test_different_seeds_may_differ(self):
         """Different seeds can return different encounters (probabilistically)."""
@@ -1084,4 +1092,3 @@ class TestShop:
 
         assert card_id in ch.deck
         assert ch.gold < 300
-

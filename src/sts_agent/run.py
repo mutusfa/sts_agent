@@ -8,15 +8,17 @@ provides:
   :class:`~sts_env.run.RunAgentProtocol` the orchestrator expects.
 * :class:`_MlflowObserver` — emits a per-floor MLflow child span so the run
   retains the same observability as before.
-* :func:`run_act1` — public entry point (unchanged signature, MLflow-traced).
+* :func:`run_game` — public entry point (MLflow-traced): plays acts
+  1..``final_act`` (default 2); victory = beating the final act's boss.
+* :func:`run_act1` — ``run_game(..., final_act=1)``.
 
 Usage::
 
-    from sts_agent.run import run_act1
+    from sts_agent.run import run_game
     from sts_agent.battle.mcts import MCTSPlanner
     from sts_agent.strategy import StrategyAgent
 
-    result = run_act1(MCTSPlanner(), seed=42, strategy_agent=StrategyAgent())
+    result = run_game(MCTSPlanner(), seed=42, strategy_agent=StrategyAgent())
     print(result)
 """
 
@@ -33,7 +35,7 @@ from typing import Any, Iterator
 import mlflow
 
 from sts_env.combat import Combat
-from sts_env.run import run_act1 as _env_run_act1
+from sts_env.run import run_game as _env_run_game
 from sts_env.run.orchestrator import PotionRecord, RunResult  # noqa: F401 — re-exported
 from sts_env.run.character import Character
 
@@ -49,7 +51,13 @@ from .strategy.probe_data import (
 
 log = logging.getLogger(__name__)
 
-__all__ = ["run_act1", "RunResult", "PotionRecord", "format_potion_log"]
+__all__ = [
+    "run_game",
+    "run_act1",
+    "RunResult",
+    "PotionRecord",
+    "format_potion_log",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -610,15 +618,16 @@ class _MlflowObserver:
 # ---------------------------------------------------------------------------
 
 
-@mlflow.trace(name="run_act1")
-def run_act1(
+@mlflow.trace(name="run_game")
+def run_game(
     planner_or_agent: BattlePlanner | BattleAgent,
     seed: int,
     *,
     strategy_agent: BaseStrategyAgent | None = None,
+    final_act: int = 2,
     use_map: bool = True,
 ) -> RunResult:
-    """Run a full Act 1 scenario.
+    """Run acts 1..``final_act``; ``RunResult.victory`` = beat the final boss.
 
     Parameters
     ----------
@@ -630,10 +639,13 @@ def run_act1(
         A :class:`~sts_agent.strategy.BaseStrategyAgent` (or subclass) that
         owns every per-floor strategic decision.  When ``None``, a fresh
         ``BaseStrategyAgent`` seeded from ``seed`` is used.
+    final_act:
+        Last act to play (1 or 2).
     use_map:
-        If True (default), generate a branching map and walk it (15 floors).
-        If False, use the fixed 8-floor linear encounter list.  A single-path
-        map is still registered for scored map views.
+        If True (default), generate a branching map per act and walk it.
+        If False, use the fixed 8-floor linear Act 1 encounter list (requires
+        ``final_act=1``).  A single-path map is still registered for scored
+        map views.
 
     Returns
     -------
@@ -655,6 +667,7 @@ def run_act1(
             {
                 "seed": seed,
                 "use_map": use_map,
+                "final_act": final_act,
                 "strategy_agent": type(strategy_agent).__name__,
             }
         )
@@ -672,7 +685,9 @@ def run_act1(
         _MlflowObserver(),
         probe_collector=collector,
     )
-    result = _env_run_act1(seed, agent, use_map=use_map, observer=observer)
+    result = _env_run_game(
+        seed, agent, final_act=final_act, use_map=use_map, observer=observer
+    )
     result.potion_log = list(potion_tracker.entries)
     if collector is not None:
         collector.flush_potion_log(result.potion_log)
@@ -680,3 +695,20 @@ def run_act1(
             collector.flush_room_log(result.room_log)
     _log_potion_summary(result)
     return result
+
+
+def run_act1(
+    planner_or_agent: BattlePlanner | BattleAgent,
+    seed: int,
+    *,
+    strategy_agent: BaseStrategyAgent | None = None,
+    use_map: bool = True,
+) -> RunResult:
+    """Run Act 1 only (victory = beating the Act 1 boss); see :func:`run_game`."""
+    return run_game(
+        planner_or_agent,
+        seed,
+        strategy_agent=strategy_agent,
+        final_act=1,
+        use_map=use_map,
+    )

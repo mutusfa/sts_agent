@@ -19,7 +19,7 @@ from pathlib import Path
 import mlflow
 
 from sts_agent.battle.mcts import MCTSPlanner
-from sts_agent.run import format_potion_log, run_act1, RunResult
+from sts_agent.run import format_potion_log, run_game, RunResult
 from sts_agent.strategy import SimStrategyAgent
 from sts_agent.tracing import setup_tracing
 
@@ -87,6 +87,13 @@ def _build_parser() -> argparse.ArgumentParser:
         help="RNG seed (default: 42).",
     )
     parser.add_argument(
+        "--final-act",
+        type=int,
+        choices=(1, 2),
+        default=2,
+        help="Last act to play; victory = beating its boss (default: 2).",
+    )
+    parser.add_argument(
         "--verbose",
         "-v",
         action="count",
@@ -120,6 +127,7 @@ def _write_result(result: RunResult) -> None:
     """Write the final result to the result file."""
     with open(RESULT_FILE, "w") as f:
         f.write(f"victory={result.victory}\n")
+        f.write(f"acts_cleared={result.acts_cleared}/{result.final_act}\n")
         f.write(f"floors_cleared={result.floors_cleared}/{result.total_floors}\n")
         f.write(f"final_hp={result.final_hp}/{result.max_hp}\n")
         f.write(f"damage_per_floor={result.damage_per_floor}\n")
@@ -137,11 +145,13 @@ def _log_run_to_mlflow(result: RunResult, agent_type: str, seed: int) -> None:
         {
             "agent": agent_type,
             "seed": str(seed),
+            "final_act": str(result.final_act),
         }
     )
     mlflow.log_metrics(
         {
             "victory": float(result.victory),
+            "acts_cleared": float(result.acts_cleared),
             "floors_cleared": float(result.floors_cleared),
             "total_floors": float(result.total_floors),
             "final_hp": float(result.final_hp),
@@ -176,7 +186,12 @@ def run(argv: list[str] | None = None) -> None:
     # Run the act inside an MLflow run
     _mark(progress, "RUN_START")
     with mlflow.start_run(run_name=f"seed={args.seed}"):
-        result = run_act1(planner, seed=args.seed, strategy_agent=strategy_agent)
+        result = run_game(
+            planner,
+            seed=args.seed,
+            strategy_agent=strategy_agent,
+            final_act=args.final_act,
+        )
         _log_run_to_mlflow(result, args.agent, args.seed)
     _mark(progress, "RUN_END")
 
@@ -188,6 +203,7 @@ def run(argv: list[str] | None = None) -> None:
     # Print summary to stdout
     print(
         f"agent={args.agent} seed={args.seed} victory={result.victory} "
+        f"acts_cleared={result.acts_cleared}/{result.final_act} "
         f"floors_cleared={result.floors_cleared}/{result.total_floors} "
         f"final_hp={result.final_hp}/{result.max_hp}"
     )

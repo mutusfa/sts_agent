@@ -108,9 +108,10 @@ def _resolved_encounter(
     enc_type: str,
     enc_id: str,
     seed: int,
+    act: int = 1,
 ) -> tuple[str, str]:
     """Resolve pool targets once so WITH/WITHOUT probes the same encounter."""
-    return _resolve_enc(enc_type, enc_id, seed)
+    return _resolve_enc(enc_type, enc_id, seed, act=act)
 
 
 def _probe_without_baseline(
@@ -123,7 +124,9 @@ def _probe_without_baseline(
     rollout_mode: str = "heuristic",
 ) -> SimDistribution:
     """Probe with an empty potion bag."""
-    resolved_type, resolved_id = _resolved_encounter(enc_type, enc_id, seed)
+    resolved_type, resolved_id = _resolved_encounter(
+        enc_type, enc_id, seed, act=character.act
+    )
     char = copy.deepcopy(character)
     char.potions = []
     return probe_encounter(
@@ -149,7 +152,9 @@ def _probe_with_potion(
     rollout_mode: str = "heuristic",
 ) -> SimDistribution:
     """Probe with an isolated bag containing only *potion_id*."""
-    resolved_type, resolved_id = _resolved_encounter(enc_type, enc_id, seed)
+    resolved_type, resolved_id = _resolved_encounter(
+        enc_type, enc_id, seed, act=character.act
+    )
     char = copy.deepcopy(character)
     char.potions = [potion_id]
     return probe_encounter(
@@ -316,7 +321,7 @@ def _eval_pairs(
             for enc_type, enc_id, floors_ahead in targets:
                 pair_seed = seed + i * 10 + j
                 resolved_type, resolved_id = _resolved_encounter(
-                    enc_type, enc_id, pair_seed
+                    enc_type, enc_id, pair_seed, act=character.act
                 )
 
                 char_with = copy.deepcopy(character)

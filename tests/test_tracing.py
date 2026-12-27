@@ -206,8 +206,8 @@ class TestRunAct1Tracing:
         traces = _get_traces()
 
         run_trace_names = [s.name for t in traces for s in t.data.spans]
-        assert any("run_act1" in name for name in run_trace_names), (
-            f"No run_act1 trace found. Got spans: {run_trace_names}"
+        assert any("run_game" in name for name in run_trace_names), (
+            f"No run_game trace found. Got spans: {run_trace_names}"
         )
 
 
@@ -233,7 +233,7 @@ class TestHermesCliTracing:
         with (
             patch("run_hermes._setup_logging"),
             patch("run_hermes.setup_tracing"),
-            patch("run_hermes.run_act1", return_value=fake_result),
+            patch("run_hermes.run_game", return_value=fake_result),
         ):
             run(["--agent", "none", "--seed", "42"])
 

@@ -17,6 +17,7 @@ informative and most efficient way to evaluate a deck against an encounter.
 from __future__ import annotations
 
 import copy
+import functools
 import logging
 import math
 import random
@@ -26,6 +27,7 @@ from typing import TYPE_CHECKING, Literal
 
 from sts_env.run.builder import build_combat
 from sts_env.run.character import Character
+from sts_env.run.encounter_queue import ACT_POOLS
 from sts_env.run.rooms import rest_heal
 
 from ..battle.mcts import MCTSPlanner
@@ -41,44 +43,27 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 # Each entry is (enc_type_for_build_combat, enc_id).
-# "monster" covers the full Act 1 hallway pool (easy + hard) for use when
-# only the room type is known.  Future: sts_env could restrict the pool based
-# on how many easy/hard fights have already been seen.
-_ACT1_POOLS: dict[str, list[tuple[str, str]]] = {
-    "easy": [
-        ("easy", "cultist"),
-        ("easy", "jaw_worm"),
-        ("easy", "two_louses"),
-        ("easy", "small_slimes"),
-    ],
-    "hard": [
-        ("hard", "gremlin_gang"),
-        ("hard", "red_slaver"),
-        ("hard", "blue_slaver"),
-        ("hard", "looter"),
-        ("hard", "exordium_thugs"),
-        ("hard", "exordium_wildlife"),
-        ("hard", "large_slime"),
-        ("hard", "three_louse"),
-        ("hard", "two_fungi_beasts"),
-    ],
-    "elite": [
-        ("elite", "Gremlin Nob"),
-        ("elite", "Lagavulin"),
-        ("elite", "Three Sentries"),
-    ],
-    "boss": [
-        ("boss", "slime_boss"),
-        ("boss", "guardian"),
-        ("boss", "hexaghost"),
-    ],
-}
-# "monster" = unknown hallway difficulty → combined easy + hard pool
-_ACT1_POOLS["monster"] = _ACT1_POOLS["easy"] + _ACT1_POOLS["hard"]
+# "monster" covers the act's full hallway pool (easy + hard) for use when
+# only the room type is known.  Pool composition is open knowledge owned by
+# sts_env (``ACT_POOLS``); this only reshapes it per act.
+
+
+@functools.lru_cache(maxsize=None)
+def encounter_pools(act: int = 1) -> dict[str, list[tuple[str, str]]]:
+    """Return ``{"easy"|"hard"|"elite"|"boss"|"monster": [(type, id), ...]}`` for *act*."""
+    p = ACT_POOLS[act]
+    pools: dict[str, list[tuple[str, str]]] = {
+        "easy": [("easy", e) for e in p.weak],
+        "hard": [("hard", e) for e in p.strong],
+        "elite": [("elite", e) for e in p.elites],
+        "boss": [("boss", e) for e in p.bosses],
+    }
+    pools["monster"] = pools["easy"] + pools["hard"]
+    return pools
 
 
 def get_encounter_pool(
-    room_type: str, encounter_id: str
+    room_type: str, encounter_id: str, act: int = 1
 ) -> list[tuple[str, str]] | None:
     """Return the pool for this encounter, or ``None`` if it is a specific encounter.
 
@@ -99,12 +84,15 @@ def get_encounter_pool(
     The pool list when the encounter is a pool reference, ``None`` when it
     names a specific enemy.
     """
+    pools = encounter_pools(act)
     if not encounter_id:
-        return _ACT1_POOLS.get(room_type)
-    return _ACT1_POOLS.get(encounter_id)  # None when encounter_id is specific
+        return pools.get(room_type)
+    return pools.get(encounter_id)  # None when encounter_id is specific
 
 
-def _resolve_enc(enc_type: str, enc_id: str, seed: int) -> tuple[str, str]:
+def _resolve_enc(
+    enc_type: str, enc_id: str, seed: int, act: int = 1
+) -> tuple[str, str]:
     """Resolve a ``(enc_type, enc_id)`` pair, sampling from the pool when enc_id is empty.
 
     Parameters
@@ -131,11 +119,12 @@ def _resolve_enc(enc_type: str, enc_id: str, seed: int) -> tuple[str, str]:
     if enc_id:
         return enc_type, enc_id
 
-    pool = _ACT1_POOLS.get(enc_type)
+    pools = encounter_pools(act)
+    pool = pools.get(enc_type)
     if pool is None:
         raise ValueError(
             f"Unknown encounter type {enc_type!r} and no enc_id provided. "
-            f"Known types: {list(_ACT1_POOLS)}"
+            f"Known types: {list(pools)}"
         )
     return random.Random(seed).choice(pool)
 
@@ -326,7 +315,9 @@ def probe_encounter(
         probe_cache_key,
     )
 
-    encounter_type, encounter_id = _resolve_enc(encounter_type, encounter_id, seed)
+    encounter_type, encounter_id = _resolve_enc(
+        encounter_type, encounter_id, seed, act=character.act
+    )
     cache_key = probe_cache_key(
         character,
         encounter_type,

@@ -8,7 +8,7 @@ from sts_env.run.character import Character
 
 from sts_agent.strategy.simulate import (
     SimDistribution,
-    _ACT1_POOLS,
+    encounter_pools,
     _resolve_enc,
     probe_encounter,
 )

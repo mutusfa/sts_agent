@@ -231,7 +231,7 @@ def test_hermes_cli_accepts_agent_sim(capsys: pytest.CaptureFixture) -> None:
         potions_gained=["BlockPotion"]
     )
 
-    with patch("run_hermes.run_act1", return_value=mock_result):
+    with patch("run_hermes.run_game", return_value=mock_result):
         run_hermes.run(["--agent", "sim", "--seed", "42"])
     out = capsys.readouterr().out
     assert "agent=sim" in out
@@ -256,7 +256,7 @@ def test_hermes_cli_accepts_agent_llm(capsys: pytest.CaptureFixture) -> None:
         potions_gained=["BlockPotion"]
     )
 
-    with patch("run_hermes.run_act1", return_value=mock_result):
+    with patch("run_hermes.run_game", return_value=mock_result):
         run_hermes.run(["--agent", "llm", "--seed", "42"])
     out = capsys.readouterr().out
     assert "agent=llm" in out
@@ -281,7 +281,7 @@ def test_hermes_cli_accepts_agent_none(capsys: pytest.CaptureFixture) -> None:
         potions_gained=["BlockPotion"]
     )
 
-    with patch("run_hermes.run_act1", return_value=mock_result):
+    with patch("run_hermes.run_game", return_value=mock_result):
         run_hermes.run(["--agent", "none", "--seed", "42"])
     out = capsys.readouterr().out
     assert "agent=none" in out
@@ -295,11 +295,11 @@ def test_hermes_cli_invalid_agent_fails(capsys: pytest.CaptureFixture) -> None:
 
 
 def test_hermes_cli_sim_agent_constructs_sim_strategy_agent() -> None:
-    """--agent sim should construct SimStrategyAgent and pass it to run_act1."""
+    """--agent sim should construct SimStrategyAgent and pass it to run_game."""
     import run_hermes
     from unittest.mock import patch, MagicMock
 
-    mock_run_act1 = MagicMock(return_value=MagicMock(
+    mock_run_game = MagicMock(return_value=MagicMock(
         victory=False,
         floors_cleared=0,
         total_floors=8,
@@ -313,22 +313,22 @@ def test_hermes_cli_sim_agent_constructs_sim_strategy_agent() -> None:
         potions_gained=[]
     ))
 
-    with patch("run_hermes.run_act1", mock_run_act1):
+    with patch("run_hermes.run_game", mock_run_game):
         run_hermes.run(["--agent", "sim", "--seed", "42"])
 
-    # Verify run_act1 was called with a SimStrategyAgent
-    call_args = mock_run_act1.call_args
+    # Verify run_game was called with a SimStrategyAgent
+    call_args = mock_run_game.call_args
     strategy_agent = call_args.kwargs.get("strategy_agent")
     from sts_agent.strategy import SimStrategyAgent
     assert isinstance(strategy_agent, SimStrategyAgent)
 
 
 def test_hermes_cli_llm_agent_constructs_llm_strategy_agent() -> None:
-    """--agent llm should construct StrategyAgent and pass it to run_act1."""
+    """--agent llm should construct StrategyAgent and pass it to run_game."""
     import run_hermes
     from unittest.mock import patch, MagicMock
 
-    mock_run_act1 = MagicMock(return_value=MagicMock(
+    mock_run_game = MagicMock(return_value=MagicMock(
         victory=False,
         floors_cleared=0,
         total_floors=8,
@@ -342,22 +342,22 @@ def test_hermes_cli_llm_agent_constructs_llm_strategy_agent() -> None:
         potions_gained=[]
     ))
 
-    with patch("run_hermes.run_act1", mock_run_act1):
+    with patch("run_hermes.run_game", mock_run_game):
         run_hermes.run(["--agent", "llm", "--seed", "42"])
 
-    # Verify run_act1 was called with a StrategyAgent
-    call_args = mock_run_act1.call_args
+    # Verify run_game was called with a StrategyAgent
+    call_args = mock_run_game.call_args
     strategy_agent = call_args.kwargs.get("strategy_agent")
     from sts_agent.strategy import StrategyAgent
     assert isinstance(strategy_agent, StrategyAgent)
 
 
-def test_hermes_cli_none_agent_passes_none_to_run_act1() -> None:
-    """--agent none should pass None to run_act1."""
+def test_hermes_cli_none_agent_passes_none_to_run_game() -> None:
+    """--agent none should pass None to run_game."""
     import run_hermes
     from unittest.mock import patch, MagicMock
 
-    mock_run_act1 = MagicMock(return_value=MagicMock(
+    mock_run_game = MagicMock(return_value=MagicMock(
         victory=False,
         floors_cleared=0,
         total_floors=8,
@@ -371,11 +371,11 @@ def test_hermes_cli_none_agent_passes_none_to_run_act1() -> None:
         potions_gained=[]
     ))
 
-    with patch("run_hermes.run_act1", mock_run_act1):
+    with patch("run_hermes.run_game", mock_run_game):
         run_hermes.run(["--agent", "none", "--seed", "42"])
 
-    # Verify run_act1 was called with None
-    call_args = mock_run_act1.call_args
+    # Verify run_game was called with None
+    call_args = mock_run_game.call_args
     strategy_agent = call_args.kwargs.get("strategy_agent")
     assert strategy_agent is None
 
@@ -385,7 +385,7 @@ def test_hermes_cli_writes_progress_file(capsys: pytest.CaptureFixture, tmp_path
     import run_hermes
     from unittest.mock import patch, MagicMock
 
-    mock_run_act1 = MagicMock(return_value=MagicMock(
+    mock_run_game = MagicMock(return_value=MagicMock(
         victory=False,
         floors_cleared=0,
         total_floors=8,
@@ -399,7 +399,7 @@ def test_hermes_cli_writes_progress_file(capsys: pytest.CaptureFixture, tmp_path
         potions_gained=[]
     ))
 
-    with patch("run_hermes.run_act1", mock_run_act1):
+    with patch("run_hermes.run_game", mock_run_game):
         run_hermes.run(["--agent", "none", "--seed", "42"])
 
     # Check progress file was written
@@ -430,9 +430,9 @@ def test_hermes_cli_writes_result_file(capsys: pytest.CaptureFixture) -> None:
         cards_added=["Anger", "Bash", "IronWave"],
         potions_gained=["BlockPotion"]
     )
-    mock_run_act1 = MagicMock(return_value=mock_result)
+    mock_run_game = MagicMock(return_value=mock_result)
 
-    with patch("run_hermes.run_act1", mock_run_act1):
+    with patch("run_hermes.run_game", mock_run_game):
         run_hermes.run(["--agent", "none", "--seed", "42"])
 
     # Check result file was written with expected fields
@@ -448,3 +448,23 @@ def test_hermes_cli_writes_result_file(capsys: pytest.CaptureFixture) -> None:
     assert "cards_added=" in content
 
 
+
+def test_hermes_cli_defaults_to_two_acts_and_accepts_final_act() -> None:
+    """Victory means beating Act 2 by default; --final-act 1 keeps Act-1-only runs."""
+    from unittest.mock import MagicMock, patch
+
+    import run_hermes
+
+    mock_run_game = MagicMock(return_value=MagicMock(
+        victory=False, floors_cleared=0, total_floors=0, final_hp=0, max_hp=80,
+        damage_taken_total=0, max_hp_gained_total=0, damage_per_floor=[],
+        encounter_types=[], cards_added=[], potions_gained=[],
+        acts_cleared=0, final_act=2,
+    ))
+    with patch("run_hermes.run_game", mock_run_game):
+        run_hermes.run(["--agent", "none", "--seed", "1"])
+    assert mock_run_game.call_args.kwargs["final_act"] == 2
+
+    with patch("run_hermes.run_game", mock_run_game):
+        run_hermes.run(["--agent", "none", "--seed", "1", "--final-act", "1"])
+    assert mock_run_game.call_args.kwargs["final_act"] == 1

@@ -69,10 +69,8 @@ class BaseStrategyAgent:
         self,
         character: Character,
     ) -> tuple[int, int] | None:
-        """Return map (floor, x) from character state, or None if unknown."""
-        if character.map_x is None:
-            return None
-        return (character.floor - 1, character.map_x)
+        """Return map (row, x) on the current act's map, or None if unknown."""
+        return character.map_position
 
     def _probe_seed(self, character: Character) -> int:
         """Derive a deterministic probe seed from cached run seed and floor."""
