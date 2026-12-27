@@ -14,7 +14,7 @@ test-v:
 run *ARGS:
     python -m pytest {{ARGS}}
 
-# CPython Act 1 runs (default .venv via direnv)
+# CPython runs, Acts 1–2 (default .venv via direnv)
 run-sim *ARGS:
     uv run python run_hermes.py --agent sim {{ARGS}}
 

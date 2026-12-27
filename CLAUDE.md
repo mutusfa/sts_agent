@@ -9,7 +9,7 @@ just test              # Run all tests (quiet, CPython)
 just test-v            # Run all tests (verbose)
 just run <ARGS>        # Run pytest with custom args
 
-# Full Act 1 runs (run_hermes.py)
+# Full runs, Acts 1–2 by default (run_hermes.py; --final-act 1 for Act-1-only)
 just run-sim --seed 42           # SimStrategyAgent on CPython (.venv)
 just run-llm --seed 42           # LLM StrategyAgent on CPython (needs DEEPSEEK_API_KEY)
 just pypy-sync                   # Create/sync .venv-pypy (once, after dep changes)
@@ -45,7 +45,7 @@ sts_agent only concerns itself with decisions an agent playing a game needs to m
 
 ## Architecture
 
-This is a Slay the Spire AI agent that plays full Act 1 runs. There are two distinct layers of decision-making:
+This is a Slay the Spire AI agent that plays full runs through Act 2 (victory = beating the Act 2 boss). There are two distinct layers of decision-making:
 
 **Battle layer** (`src/sts_agent/battle/`): In-combat card play. Three implementations:
 - `RandomAgent` — uniform random over legal actions
@@ -59,7 +59,7 @@ Both `TreeSearchPlanner` and `MCTSPlanner` clone the `Combat` object to simulate
 - `SimStrategyAgent` — uses MCTS probes to evaluate card choices and route options
 - `StrategyAgent` (LLM) — `dspy.ReAct` with tools `simulate_upcoming` and `try_card`; needs `DEEPSEEK_API_KEY` in `.env` (CPython only)
 
-**Run orchestrator** (`src/sts_agent/run.py`): Chains combats into full runs. `run_act1()` walks a generated Act 1 map (15 floors), calling the battle planner for each combat and the strategy agent for all other decisions. MLflow spans are emitted per-floor. Returns a `RunResult` dataclass.
+**Run orchestrator** (`src/sts_agent/run.py`): Chains combats into full runs. `run_game(final_act=2)` walks each act's generated map (Act 1 then Act 2; `run_act1()` = `final_act=1`), calling the battle planner for each combat and the strategy agent for all other decisions. MLflow spans are emitted per-floor. Returns a `RunResult` dataclass.
 
 **CLI** (`src/sts_agent/cli.py`): Entry point `sts-agent`. Exit codes: 0 win, 1 died, 2 node budget exceeded.
 
@@ -71,9 +71,9 @@ Both `TreeSearchPlanner` and `MCTSPlanner` clone the `Combat` object to simulate
 
 **Transposition table (tree search)**: State key normalizes hand/discard/exhaust as sorted sets (order-invariant), but preserves draw pile order. Memoizes terminal scores to prune duplicate subtrees.
 
-**Strategy agent injection**: `run_act1(planner, seed, strategy_agent=None)` defaults to `BaseStrategyAgent(seed=seed)` if `None`. Swap implementations without changing run logic.
+**Strategy agent injection**: `run_game(planner, seed, strategy_agent=None)` defaults to `BaseStrategyAgent(seed=seed)` if `None`. Swap implementations without changing run logic.
 
-**MLflow tracing**: `setup_tracing()` in `tracing.py` writes to `sqlite:///traces.db`. On CPython with the `llm` group installed, it also enables `mlflow.dspy.autolog()`. On PyPy (`mlflow-skinny` only), experiment/span logging still works; DSPy autolog is skipped. `run_act1` and floor spans use `@mlflow.trace`.
+**MLflow tracing**: `setup_tracing()` in `tracing.py` writes to `sqlite:///traces.db`. On CPython with the `llm` group installed, it also enables `mlflow.dspy.autolog()`. On PyPy (`mlflow-skinny` only), experiment/span logging still works; DSPy autolog is skipped. `run_game` and floor spans use `@mlflow.trace`.
 
 ## Testing Notes
 

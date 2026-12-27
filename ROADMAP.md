@@ -6,8 +6,9 @@ rationale* so the "why" survives.
 
 ## Current scope (today)
 
-- **Act 1 Ironclad only**, ascension 0 combat rules.
-- Orchestrator (`sts_env`) exercises every Act 1 map decision: Neow, map
+- **Acts 1–2, Ironclad**, ascension 0 combat rules; victory = beating the Act 2
+  boss (`run_game(final_act=2)`; `final_act=1` keeps Act-1-only runs).
+- Orchestrator (`sts_env`) exercises every map decision of both acts: Neow, map
   start/branch, combat, card reward, rest, events, shop, boss relic, potion
   discard.
 - Battle pilots: `RandomAgent`, `TreeSearchPlanner`, `MCTSPlanner` (open-loop UCT).
@@ -39,12 +40,12 @@ Concrete, scoped, no research required:
    orchestrator must call `plan_route` once and follow it (re-plan only on
    material HP/relic change).
 
-## Boss relics: deprioritized while single-act
+## Boss relics: now leverage
 
-In a 1-act game the boss relic is picked *after* the Act 1 boss and the run ends
-immediately — it's never used in combat, so optimizing the choice has zero
-effect on outcome. It only becomes leverage once Acts 2–3 exist. Leave it random
-until then.
+While the run ended at the Act 1 boss, the boss relic was never used and was
+left random. With Act 2 in play, the Act 1 boss relic shapes all of Act 2 (all 22
+Ironclad boss relics are functional in `sts_env`), so the strategy agents
+should start valuing it. The pick after the final act's boss still has no effect.
 
 ## The strategic value oracle (the big idea)
 
