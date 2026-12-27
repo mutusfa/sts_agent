@@ -184,7 +184,7 @@ def _tier_from_spec(spec: CardSpec, upgraded: bool) -> int:
     """Return move-order tier from spec + upgrade flag."""
     if spec.card_type == CardType.POWER:
         return _TIER_POWER
-    if spec.custom is not None or spec.eot_resolve is not None:
+    if spec.custom is not None:
         return _TIER_CUSTOM
     if _has_special_declarative(spec, upgraded):
         return _TIER_DECLARATIVE
