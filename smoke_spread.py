@@ -13,7 +13,7 @@ agent = SimStrategyAgent(max_encounters_to_sim=3, sim_nodes=1000, sim_sims=1000)
 
 # Evaluate the first card reward (after floor 1)
 upcoming = encounters[1:]  # floors 2, 3, 4
-choices = ["Flex", "TrueStrike", "SecondWind"]
+choices = ["Flex", "TrueGrit", "SecondWind"]
 
 print("Evaluating card reward:", choices)
 print("Upcoming encounters:", [(t, i) for t, i in upcoming[:3]])
